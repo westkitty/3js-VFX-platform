@@ -16,6 +16,7 @@ import { AbilitySequenceEmitter } from './sequence/AbilitySequenceEmitter';
 import { SequenceRuntime, type SequenceRuntimeState } from './sequence/SequenceRuntime';
 import { loadSequenceLibrary, upsertSequence } from './sequence/SequenceLibrary';
 import type { SequenceDefinition } from './sequence/SequenceModel';
+import { EnvironmentVfxSystem, type EnvironmentState, type EnvironmentScenarioId } from './environment/EnvironmentVfxSystem';
 import { SurfaceHit, AbilityDefinition, WorkbenchMode, SurfaceMutationType } from './types';
 
 import { TopNavbar } from './components/TopNavbar';
@@ -38,7 +39,7 @@ type SurfaceValidationWindow = Window & {
 const IDLE_SEQUENCE_STATE: SequenceRuntimeState = {
   status: 'idle', elapsed: 0, duration: 0,
   activeNodeIds: [], completedNodeIds: [], nodeProgress: {},
-  emitCount: 0, lastEmit: null,
+  emitCount: 0, lastEmit: null, waitingNodeIds: [], failure: null, trace: [],
 };
 
 export default function App() {
@@ -51,6 +52,7 @@ export default function App() {
   const indicatorMgrRef = useRef<SurfaceIndicatorManager | null>(null);
   const sequenceRuntimeRef = useRef<SequenceRuntime | null>(null);
   const sequenceEmitterRef = useRef<AbilitySequenceEmitter | null>(null);
+  const environmentRef = useRef<EnvironmentVfxSystem | null>(null);
 
   const [currentMode, setCurrentMode] = useState<WorkbenchMode>('vfx_lab');
   const [selectedAbility, setSelectedAbility] = useState<AbilityDefinition>(globalAbilityRegistry.getAll()[0]);
@@ -81,6 +83,7 @@ export default function App() {
   const [selectedSequenceId, setSelectedSequenceId] = useState<string | null>(sequenceLibrary.definitions[0]?.id ?? null);
   const [sequenceState, setSequenceState] = useState<SequenceRuntimeState>(IDLE_SEQUENCE_STATE);
   const [sequenceOwnedCount, setSequenceOwnedCount] = useState(0);
+  const [environmentState, setEnvironmentState] = useState<EnvironmentState>({ active: [], particles: 0, charge: 0 });
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -90,6 +93,11 @@ export default function App() {
 
     const terrain = new TerrainManager(engine.scene);
     terrainRef.current = terrain;
+    const environment = new EnvironmentVfxSystem(engine.scene);
+    environmentRef.current = environment;
+    const unsubscribeEnvironment = terrain.mutationManager.subscribe('onMutationAdded', (mutation) => {
+      environment.reactToMutation(mutation.type, mutation.intensity);
+    });
 
     const search = new URLSearchParams(window.location.search);
     const surfaceAutoTestEnabled = search.get('surfaceAutoTest') === '1';
@@ -155,6 +163,7 @@ export default function App() {
         indicatorMgr,
         sequenceRuntime,
         sequenceEmitter,
+        environment,
         sequenceDefinitions: sequenceLibrary.definitions,
         globalAbilityRegistry,
         postFX: engine.postFX,
@@ -216,6 +225,8 @@ export default function App() {
           return { success: res.ok, count: terrain.mutationManager.getActiveCount() };
         },
         clearTerrainMutations: () => terrain.mutationManager.reset(),
+        toggleEnvironment: (id: EnvironmentScenarioId, enabled: boolean) => environment.toggle(id, enabled, 0xA37E),
+        getEnvironmentState: () => environment.getState(),
         playSequence: (sequenceId?: string) => {
           const targetSeq = sequenceId
             ? sequenceLibrary.definitions.find((s) => s.id === sequenceId) ?? sequenceLibrary.definitions[0]
@@ -238,6 +249,7 @@ export default function App() {
       abilityMgr.update(dt, time);
       freehandCaster.update(time);
       indicatorMgr.update(dt);
+      environment.update(dt, time);
 
       // EngineClock owns simulation time: pausing the clock stops delivering
       // deltas here, which is exactly what pauses the sequence.
@@ -257,6 +269,7 @@ export default function App() {
         setActiveIndicatorCount(indicatorMgr.getActiveCount());
         setSequenceState(sequenceRuntime.getState());
         setSequenceOwnedCount(sequenceEmitter.getOwnedCount());
+        setEnvironmentState(environment.getState());
       }
     });
 
@@ -289,6 +302,8 @@ export default function App() {
         delete (window as any).__RUNTIME__;
       }
       sequenceRuntime.stop();
+      unsubscribeEnvironment();
+      environment.destroy();
       abilityMgr.clearAll();
       freehandCaster.clear();
       indicatorMgr.clear();
@@ -454,6 +469,21 @@ export default function App() {
     syncSequenceUi();
   };
 
+  const handlePauseSequence = () => {
+    sequenceRuntimeRef.current?.pause();
+    syncSequenceUi();
+  };
+
+  const handleResumeSequence = () => {
+    sequenceRuntimeRef.current?.resume();
+    syncSequenceUi();
+  };
+
+  const handleStepSequence = () => {
+    sequenceRuntimeRef.current?.step(1 / 60);
+    syncSequenceUi();
+  };
+
   const handleImportSequence = (definition: SequenceDefinition) => {
     setSequenceDefinitions((previous) => upsertSequence(previous, definition));
     setSelectedSequenceId(definition.id);
@@ -509,7 +539,34 @@ export default function App() {
           />
         )}
 
-        {currentMode === 'ability_factory' && <PresetBuilderPanel onSelectAbility={handleSelectAbility} />}
+        {currentMode === 'ability_factory' && (
+          <PresetBuilderPanel
+            onSelectAbility={handleSelectAbility}
+            selectedAbility={selectedAbility}
+            onPreviewDefinition={(definition) => {
+              const manager = abilityMgrRef.current;
+              const engine = engineRef.current;
+              if (!manager || !engine) return;
+              if (manager.getPreviewState().hasPreview) {
+                manager.updatePreviewDefinition(definition);
+              } else {
+                const target = new THREE.Vector3(0, 0, 8);
+                const hit = engine.surfaceQuery.projectPoint(target);
+                const origin = new THREE.Vector3(0, 1, 0);
+                const point = hit ? hit.point.clone() : target;
+                manager.castPreview({
+                  abilityId: definition.id,
+                  origin,
+                  target: point,
+                  direction: point.clone().sub(origin).normalize(),
+                  distance: origin.distanceTo(point),
+                  surface: hit,
+                  seed: 0xA37E,
+                }, definition);
+              }
+            }}
+          />
+        )}
         {currentMode === 'macro_lab' && (
           <SequenceLabPanel
             definitions={sequenceDefinitions}
@@ -520,6 +577,9 @@ export default function App() {
             onRun={handleRunSequence}
             onRestart={handleRestartSequence}
             onStop={handleStopSequence}
+            onPause={handlePauseSequence}
+            onResume={handleResumeSequence}
+            onStep={handleStepSequence}
             onImportSequence={handleImportSequence}
           />
         )}
@@ -541,6 +601,11 @@ export default function App() {
             activeMutationCount={terrainRef.current?.mutationManager.getActiveCount() ?? 0}
             canUndo={terrainRef.current?.mutationManager.canUndo() ?? false}
             canRedo={terrainRef.current?.mutationManager.canRedo() ?? false}
+            environmentState={environmentState}
+            onToggleEnvironment={(id, enabled) => {
+              environmentRef.current?.toggle(id, enabled, 0xA37E);
+              setEnvironmentState(environmentRef.current?.getState() ?? { active: [], particles: 0, charge: 0 });
+            }}
           />
         )}
         {currentMode === 'telegraphs' && (
@@ -564,6 +629,7 @@ export default function App() {
             indicatorMgr={indicatorMgrRef.current}
             sequenceRuntime={sequenceRuntimeRef.current}
             sequenceEmitter={sequenceEmitterRef.current}
+            environment={environmentRef.current}
           />
         )}
       </div>

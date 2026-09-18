@@ -16,6 +16,7 @@ import { FreehandCaster } from '../drawing/FreehandCaster';
 import { SurfaceIndicatorManager } from '../indicators/SurfaceIndicatorManager';
 import { SequenceRuntime } from '../sequence/SequenceRuntime';
 import { AbilitySequenceEmitter } from '../sequence/AbilitySequenceEmitter';
+import { EnvironmentVfxSystem } from '../environment/EnvironmentVfxSystem';
 import {
   globalPerformanceRegistry,
   PerformanceHarness,
@@ -32,6 +33,7 @@ export interface PerformancePanelProps {
   indicatorMgr?: SurfaceIndicatorManager | null;
   sequenceRuntime?: SequenceRuntime | null;
   sequenceEmitter?: AbilitySequenceEmitter | null;
+  environment?: EnvironmentVfxSystem | null;
 }
 
 export const PerformancePanel: React.FC<PerformancePanelProps> = ({
@@ -42,6 +44,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
   indicatorMgr,
   sequenceRuntime,
   sequenceEmitter,
+  environment,
 }) => {
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioId>('idle_baseline');
   const [isRunning, setIsRunning] = useState(false);
@@ -53,7 +56,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
   const env = MetricsCollector.captureEnvironment(engine?.renderer);
 
   const handleRunScenario = async () => {
-    if (!engine || !terrain || !abilityMgr || !freehandCaster || !indicatorMgr || !sequenceRuntime || !sequenceEmitter) {
+    if (!engine || !terrain || !abilityMgr || !freehandCaster || !indicatorMgr || !sequenceRuntime || !sequenceEmitter || !environment) {
       setCurrentProgress('Cannot run: runtime context missing');
       return;
     }
@@ -73,6 +76,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
         indicatorMgr,
         sequenceRuntime,
         sequenceEmitter,
+        environment,
       });
 
       const result = await harness.runScenario(scenario, { isSmoke: false });

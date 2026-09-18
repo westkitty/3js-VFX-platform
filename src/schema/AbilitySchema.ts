@@ -22,7 +22,7 @@ export const ABILITY_SURFACE_POLICIES = ['project', 'follow', 'plane'] as const;
 export const ABILITY_MODULE_TYPES = [
   'ribbon', 'beam', 'shockwave', 'particles', 'orb', 'decal', 'telegraph', 'sound', 'light',
 ] as const;
-export const ABILITY_DECAL_TYPES = ['scorch', 'frost', 'lava', 'crystal', 'void_scar', 'golden_rune'] as const;
+export const ABILITY_DECAL_TYPES = ['scorch', 'frost', 'lava', 'crystal', 'void_scar', 'golden_rune', 'arcane_fracture', 'fungal_bloom', 'storm_charge'] as const;
 
 const HEX_COLOR = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' } as const;
 const IDENTIFIER = { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_]{0,63}$' } as const;

@@ -24,6 +24,9 @@ export const MUTATION_TYPES = [
   'crystal',
   'golden_rune',
   'void_scar',
+  'arcane_fracture',
+  'fungal_bloom',
+  'storm_charge',
 ] as const;
 
 export const MUTATION_RECORD_SCHEMA = {
@@ -67,6 +70,14 @@ export const MUTATION_RECORD_SCHEMA = {
       type: 'array',
       items: { type: 'string', maxLength: 64 },
       maxItems: 32,
+    },
+    layer: {
+      type: 'object', additionalProperties: false,
+      required: ['slot', 'priority'],
+      properties: {
+        slot: { type: 'string', enum: ['surface', 'growth', 'charge'] },
+        priority: { type: 'integer', minimum: 0, maximum: 10 },
+      },
     },
     params: {
       type: 'object',

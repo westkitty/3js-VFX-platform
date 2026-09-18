@@ -140,6 +140,9 @@ export class ResidueManager {
         ? 2
         : mutation.type === 'golden_rune'
         ? 3
+        : mutation.type === 'storm_charge' ? 5
+        : mutation.type === 'fungal_bloom' ? 6
+        : mutation.type === 'arcane_fracture' ? 7
         : 4; // void_scar / other
 
     let colorHex = 0xff3300;
@@ -148,6 +151,9 @@ export class ResidueManager {
     if (mutation.type === 'void_scar') colorHex = 0xaa22ff;
     if (mutation.type === 'golden_rune') colorHex = 0xffcc33;
     if (mutation.type === 'crystal') colorHex = 0x33e0ff;
+    if (mutation.type === 'arcane_fracture') colorHex = 0x66aaff;
+    if (mutation.type === 'fungal_bloom') colorHex = 0x66cc66;
+    if (mutation.type === 'storm_charge') colorHex = 0x88bbff;
 
     const planeGeo = new THREE.PlaneGeometry(mutation.radius * 2, mutation.radius * 2);
     planeGeo.rotateX(-Math.PI / 2); // default lies horizontal with normal (0,1,0)

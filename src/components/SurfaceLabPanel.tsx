@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Mountain, Redo, RotateCcw, Undo, Upload } from 'lucide-react';
 import { SurfaceMutationType } from '../types';
+import type { EnvironmentScenarioId, EnvironmentState } from '../environment/EnvironmentVfxSystem';
 
 interface Props {
   activeTool: 'sculpt' | 'mutate';
@@ -19,6 +20,8 @@ interface Props {
   activeMutationCount?: number;
   canUndo?: boolean;
   canRedo?: boolean;
+  environmentState?: EnvironmentState;
+  onToggleEnvironment?: (id: EnvironmentScenarioId, enabled: boolean) => void;
 }
 
 export const SurfaceLabPanel: React.FC<Props> = (props) => {
@@ -128,9 +131,39 @@ export const SurfaceLabPanel: React.FC<Props> = (props) => {
             <option value="crystal">Crystal Cluster (3D Spikes)</option>
             <option value="golden_rune">Golden Rune (Ward sigil)</option>
             <option value="void_scar">Void Scar (Abyssal rift)</option>
+            <option value="arcane_fracture">Arcane Fracture (Layered fissure)</option>
+            <option value="fungal_bloom">Fungal Bloom (Persistent growth)</option>
+            <option value="storm_charge">Storm Charge (Conductive residue)</option>
           </select>
         </div>
       )}
+
+      <section className="rounded border border-slate-800 bg-slate-900/60 p-3 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-mono text-cyan-300">ENVIRONMENT VFX</span>
+          <span data-testid="environment-particles" className="text-[10px] font-mono text-slate-500">
+            {props.environmentState?.particles ?? 0} particles
+          </span>
+        </div>
+        {([
+          ['storm_rain', 'Storm / Rain'],
+          ['ash_drift', 'Ash / Embers'],
+          ['void_motes', 'Void Motes'],
+        ] as Array<[EnvironmentScenarioId, string]>).map(([id, label]) => {
+          const enabled = props.environmentState?.active.includes(id) ?? false;
+          return (
+            <label key={id} className="flex items-center justify-between text-xs">
+              <span>{label}</span>
+              <input data-testid={'environment-' + id} type="checkbox" checked={enabled}
+                onChange={(event) => props.onToggleEnvironment?.(id, event.target.checked)}
+                className="accent-cyan-500" />
+            </label>
+          );
+        })}
+        <div className="text-[10px] font-mono text-slate-500">
+          storm charge · {(props.environmentState?.charge ?? 0).toFixed(2)}
+        </div>
+      </section>
 
       <label className="text-[11px] font-mono text-slate-400 flex flex-col gap-1">
         <span>BRUSH RADIUS · {props.brushRadius}m</span>

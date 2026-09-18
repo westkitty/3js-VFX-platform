@@ -13,6 +13,15 @@ import { SurfaceHit, SurfaceMutationType } from '../types';
 import { PerformanceContext, PerformanceScenario } from './PerformanceScenario';
 import { ScenarioConfig, ScenarioId } from './PerformanceTypes';
 
+import {
+  AuthoringPreviewChurnScenario,
+  SemanticParallelLargeScenario,
+  EnvironmentMixScenario,
+  LayeredMutationFieldScenario,
+  EnvironmentToggleChurnScenario,
+  AuthoredAftermathE2EScenario,
+} from './ProductionExpansionScenarios';
+
 // ---------------------------------------------------------------------------
 // 1. IDLE BASELINE
 // ---------------------------------------------------------------------------
@@ -592,6 +601,12 @@ export class PerformanceScenarioRegistry {
     this.register(new EditorOpenActiveMutationScenario());
     this.register(new FreehandPathWorkloadScenario());
     this.register(new TerrainRaycastSweepScenario());
+    this.register(new AuthoringPreviewChurnScenario());
+    this.register(new SemanticParallelLargeScenario());
+    this.register(new EnvironmentMixScenario());
+    this.register(new LayeredMutationFieldScenario());
+    this.register(new EnvironmentToggleChurnScenario());
+    this.register(new AuthoredAftermathE2EScenario());
   }
 
   public register(scenario: PerformanceScenario): void {

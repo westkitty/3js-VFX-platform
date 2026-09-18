@@ -94,7 +94,7 @@ export interface MacroDefinition {
   sequence: MacroNode[];
 }
 
-export type SurfaceMutationType = 'scorch' | 'frost' | 'lava' | 'crystal' | 'void_scar' | 'golden_rune';
+export type SurfaceMutationType = 'scorch' | 'frost' | 'lava' | 'crystal' | 'void_scar' | 'golden_rune' | 'arcane_fracture' | 'fungal_bloom' | 'storm_charge';
 export interface TerrainMutationRegion {
   id: string;
   type: SurfaceMutationType;

@@ -14,6 +14,7 @@ import { SequenceRuntime } from '../sequence/SequenceRuntime';
 import { AbilitySequenceEmitter } from '../sequence/AbilitySequenceEmitter';
 import { SurfaceValidationFixture } from '../validation/SurfaceValidationFixture';
 import { ScenarioConfig, ScenarioId } from './PerformanceTypes';
+import { EnvironmentVfxSystem } from '../environment/EnvironmentVfxSystem';
 
 export interface PerformanceContext {
   engine: Engine;
@@ -23,6 +24,7 @@ export interface PerformanceContext {
   indicatorMgr: SurfaceIndicatorManager;
   sequenceRuntime: SequenceRuntime;
   sequenceEmitter: AbilitySequenceEmitter;
+  environment: EnvironmentVfxSystem;
   validationFixture?: SurfaceValidationFixture | null;
 }
 

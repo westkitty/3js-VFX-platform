@@ -10,11 +10,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, Upload, Wand2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Copy, Download, RotateCcw, Upload, Wand2 } from 'lucide-react';
 import { AbilityDefinition, AbilityModuleConfig, TargetingShape } from '../types';
 import { globalAbilityRegistry } from '../abilities/AbilityRegistry';
-import { formatIssues, validateAbilityDefinition } from '../schema/AbilityValidator';
+import { formatIssues, parseAbilityJson, validateAbilityDefinition } from '../schema/AbilityValidator';
 import {
   ABILITY_DECAL_TYPES,
   ABILITY_SCHOOLS,
@@ -24,6 +24,8 @@ import {
 
 interface Props {
   onSelectAbility: (ability: AbilityDefinition) => void;
+  selectedAbility?: AbilityDefinition;
+  onPreviewDefinition?: (ability: AbilityDefinition) => void;
 }
 
 type ParamValue = number | string;
@@ -90,10 +92,21 @@ const MODULE_SPECS: ModuleSpec[] = [
     ],
   },
   {
-    type: 'decal', label: 'Surface Mark',
+    type: 'decal', label: 'Surface Mark / Mutation',
     params: [
       { key: 'decalType', label: 'decalType', kind: 'enum', options: ABILITY_DECAL_TYPES, initial: 'scorch' },
       { key: 'radius', label: 'radius', kind: 'number', min: 0.5, max: 20, step: 0.5, initial: 4 },
+      { key: 'duration', label: 'duration', kind: 'number', min: 0.1, max: 120, step: 0.5, initial: 18 },
+    ],
+  },
+  {
+    type: 'telegraph', label: 'Telegraph',
+    params: [
+      { key: 'shape', label: 'shape', kind: 'enum', options: ABILITY_TARGETING_SHAPES, initial: 'zone' },
+      { key: 'range', label: 'range', kind: 'number', min: 0, max: 100, step: 1, initial: 12 },
+      { key: 'radius', label: 'radius', kind: 'number', min: 0, max: 30, step: 0.5, initial: 5 },
+      { key: 'warningDuration', label: 'warning', kind: 'number', min: 0, max: 10, step: 0.05, initial: 0.8 },
+      { key: 'commitDuration', label: 'commit', kind: 'number', min: 0, max: 10, step: 0.05, initial: 0.3 },
     ],
   },
 ];
@@ -118,7 +131,7 @@ const numberOrZero = (value: string) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
+export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility, selectedAbility, onPreviewDefinition }) => {
   const [name, setName] = useState('Custom VFX Study');
   const [school, setSchool] = useState<AbilityDefinition['school']>('starsilk');
   const [description, setDescription] = useState('Authored in the Ability Factory from validated declarative data.');
@@ -151,6 +164,7 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
   const [status, setStatus] = useState<string>('idle');
   const [exported, setExported] = useState('');
   const [importText, setImportText] = useState('');
+  const [savedFingerprint, setSavedFingerprint] = useState('');
 
   const draft = useMemo<AbilityDefinition>(() => {
     const modules: AbilityModuleConfig[] = MODULE_SPECS.filter((spec) => enabledModules[spec.type]).map((spec) => ({
@@ -187,6 +201,69 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
     setModuleParams((previous) => ({ ...previous, [type]: { ...previous[type], [key]: value } }));
   };
 
+  const liveValidation = useMemo(() => validateAbilityDefinition(draft), [draft]);
+  const fingerprint = useMemo(() => JSON.stringify(draft), [draft]);
+  const isDirty = savedFingerprint !== '' && savedFingerprint !== fingerprint;
+
+  useEffect(() => {
+    if (savedFingerprint === '') setSavedFingerprint(fingerprint);
+    if (liveValidation.ok && liveValidation.definition) onPreviewDefinition?.(liveValidation.definition);
+  }, [fingerprint, liveValidation.ok, onPreviewDefinition, savedFingerprint]);
+
+  const loadDefinition = (definition: AbilityDefinition, markSaved = false) => {
+    setName(definition.name);
+    setSchool(definition.school);
+    setDescription(definition.description);
+    setShape(definition.targeting.shape);
+    setSurfacePolicy(definition.targeting.surfacePolicy);
+    setRange(definition.targeting.range);
+    setRadius(definition.targeting.radius ?? 5);
+    setAngle(definition.targeting.angle ?? 1.0472);
+    setWidth(definition.targeting.width ?? 8);
+    setWindup(definition.timing.windup);
+    setTravelSpeed(definition.timing.travelSpeed);
+    setHold(definition.timing.hold);
+    setFade(definition.timing.fade);
+    setCooldown(definition.timing.cooldown);
+    const enabled: Record<string, boolean> = {};
+    const params: Record<string, Record<string, ParamValue>> = Object.fromEntries(
+      MODULE_SPECS.map((spec) => [spec.type, initialParams(spec)]),
+    );
+    for (const module of definition.modules) {
+      enabled[module.type] = true;
+      params[module.type] = { ...params[module.type], ...(module.params as Record<string, ParamValue>) };
+    }
+    setEnabledModules(enabled);
+    setModuleParams(params);
+    setCameraShake(definition.feedback.cameraShake);
+    setFlashIntensity(definition.feedback.flashIntensity);
+    setLightColor(definition.feedback.lightColor);
+    setLightRadius(definition.feedback.lightRadius);
+    setMaxParticles(definition.budget.maxParticles);
+    setDynamicLights(definition.budget.dynamicLights);
+    setIssues([]);
+    setExported('');
+    if (markSaved) setSavedFingerprint(JSON.stringify(definition));
+  };
+
+  const handleFork = () => {
+    if (!selectedAbility) return;
+    const fork = structuredClone(selectedAbility);
+    fork.name = `${selectedAbility.name} Fork`;
+    fork.id = slugify(fork.name);
+    loadDefinition(fork, false);
+    setStatus(`forked draft: ${fork.id}`);
+  };
+
+  const handleReset = () => {
+    if (selectedAbility) {
+      loadDefinition(selectedAbility, true);
+      setStatus(`reset to: ${selectedAbility.id}`);
+      return;
+    }
+    setStatus('reset unavailable: no selected ability');
+  };
+
   const handleRegister = () => {
     const validation = validateAbilityDefinition(draft);
     if (!validation.ok || !validation.definition) {
@@ -205,6 +282,7 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
 
     setIssues([]);
     setStatus(`registered: ${result.id}`);
+    setSavedFingerprint(JSON.stringify(validation.definition));
     onSelectAbility(validation.definition);
   };
 
@@ -222,18 +300,16 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
   };
 
   const handleImport = () => {
-    const result = globalAbilityRegistry.importJson(importText, { duplicates: 'replace' });
-    if (!result.ok) {
-      const flattened = result.rejected.flatMap((entry) => formatIssues(entry.issues).map((line) => `#${entry.index} ${line}`));
-      setIssues(flattened);
-      setStatus(`rejected: ${flattened.length} issue(s)`);
+    const parsed = parseAbilityJson(importText);
+    if (!parsed.ok || parsed.results.length !== 1 || !parsed.results[0]?.ok || !parsed.results[0].definition) {
+      const rawIssues = !parsed.ok ? parsed.issues : parsed.results.flatMap((result) => result.issues);
+      const flattened = formatIssues(rawIssues);
+      setIssues(flattened.length > 0 ? flattened : ['Import must contain exactly one valid ability document.']);
+      setStatus(`rejected: ${Math.max(1, flattened.length)} issue(s)`);
       return;
     }
-
-    setIssues([]);
-    setStatus(`imported: ${result.registered.join(', ')}`);
-    const first = globalAbilityRegistry.get(result.registered[0]);
-    if (first) onSelectAbility(first);
+    loadDefinition(parsed.results[0].definition, false);
+    setStatus(`loaded draft: ${parsed.results[0].definition.id}`);
   };
 
   const numberField = (label: string, value: number, onChange: (next: number) => void, min: number, max: number, step: number) => (
@@ -255,12 +331,28 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
       data-testid="ability-factory"
       className="w-80 h-full bg-slate-950/90 border-l border-slate-800/80 flex flex-col z-20 text-slate-200"
     >
-      <div className="flex items-center gap-2 p-4 pb-3 border-b border-slate-800">
-        <Wand2 className="w-4 h-4 text-fuchsia-400" />
-        <h2 className="text-sm font-bold">Ability Factory</h2>
+      <div className="flex items-center justify-between gap-2 p-4 pb-3 border-b border-slate-800">
+        <div className="flex items-center gap-2">
+          <Wand2 className="w-4 h-4 text-fuchsia-400" />
+          <h2 className="text-sm font-bold">Ability Factory</h2>
+        </div>
+        <span data-testid="factory-dirty" className={`text-[10px] font-mono ${isDirty ? 'text-amber-300' : 'text-emerald-400'}`}>
+          {isDirty ? 'UNSAVED' : 'SAVED'}
+        </span>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+        <section className="grid grid-cols-2 gap-2">
+          <button data-testid="factory-fork" onClick={handleFork} disabled={!selectedAbility}
+            className="flex items-center justify-center gap-1 rounded border border-slate-700 bg-slate-800 py-1.5 text-[11px] disabled:opacity-40">
+            <Copy className="w-3 h-3" /> Fork selected
+          </button>
+          <button data-testid="factory-reset" onClick={handleReset}
+            className="flex items-center justify-center gap-1 rounded border border-slate-700 bg-slate-800 py-1.5 text-[11px]">
+            <RotateCcw className="w-3 h-3" /> Reset draft
+          </button>
+        </section>
+
         <section className="flex flex-col gap-2">
           <label className="text-[11px] font-mono text-slate-400">
             NAME
@@ -403,6 +495,13 @@ export const PresetBuilderPanel: React.FC<Props> = ({ onSelectAbility }) => {
           {numberField('lightRadius', lightRadius, setLightRadius, 0, 60, 1)}
           {numberField('maxParticles', maxParticles, setMaxParticles, 0, 2000, 10)}
           {numberField('dynamicLights', dynamicLights, setDynamicLights, 0, 8, 1)}
+        </section>
+
+        <section data-testid="factory-live-validation" aria-live="polite"
+          className={`rounded border p-2 font-mono text-[10px] ${liveValidation.ok ? 'border-emerald-900/60 bg-emerald-950/20 text-emerald-300' : 'border-red-900/60 bg-red-950/20 text-red-300'}`}>
+          {liveValidation.ok
+            ? 'Schema 1.1.0 · valid draft · deterministic preview active'
+            : formatIssues(liveValidation.issues).slice(0, 4).map((line) => <div key={line}>{line}</div>)}
         </section>
 
         <section className="flex flex-col gap-2">

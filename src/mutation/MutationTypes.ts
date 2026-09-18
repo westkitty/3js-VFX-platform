@@ -25,6 +25,7 @@ export interface MutationRecord {
   ownerId?: string;
   transactionId?: string;
   tags?: string[];
+  layer?: { slot: 'surface' | 'growth' | 'charge'; priority: number };
   params?: Record<string, number | string | boolean>;
 }
 
@@ -62,6 +63,9 @@ export const DEFAULT_MUTATION_BUDGETS: MutationBudgets = {
     crystal: 16,
     golden_rune: 16,
     void_scar: 16,
+    arcane_fracture: 16,
+    fungal_bloom: 20,
+    storm_charge: 24,
   },
 };
 
@@ -79,6 +83,7 @@ export interface ApplyMutationInput {
   seed?: number;
   ownerId?: string;
   tags?: string[];
+  layer?: { slot: 'surface' | 'growth' | 'charge'; priority: number };
   params?: Record<string, number | string | boolean>;
   terrainDelta?: TerrainHeightDelta;
 }

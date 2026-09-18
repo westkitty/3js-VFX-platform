@@ -1,7 +1,7 @@
 /**
  * CLI performance benchmark runner.
  *
- * Launches Playwright browser, executes the 10 deterministic performance scenarios,
+ * Launches Playwright browser, executes the registered deterministic performance scenarios,
  * computes statistics, compares against baseline, and validates regression thresholds.
  *
  * @license
@@ -78,6 +78,7 @@ async function runPerfSuite() {
         indicatorMgr: api.indicatorMgr,
         sequenceRuntime: api.sequenceRuntime,
         sequenceEmitter: api.sequenceEmitter,
+        environment: api.environment,
       });
 
       return await harness.runAll({ isSmoke: smoke });

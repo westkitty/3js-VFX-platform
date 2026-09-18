@@ -15,7 +15,13 @@ export type ScenarioId =
   | 'telegraphs_100'
   | 'editor_open_active_mutation'
   | 'freehand_path_workload'
-  | 'terrain_raycast_sweep';
+  | 'terrain_raycast_sweep'
+  | 'authoring_preview_churn'
+  | 'semantic_parallel_large'
+  | 'environment_mix'
+  | 'layered_mutation_field'
+  | 'environment_toggle_churn'
+  | 'authored_aftermath_e2e';
 
 export interface ScenarioConfig {
   id: ScenarioId;

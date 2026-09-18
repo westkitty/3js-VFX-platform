@@ -35,7 +35,7 @@ export class AbilitySequenceEmitter implements SequenceEmitter {
     private readonly resolvePlacement: SequencePlacementResolver,
   ) {}
 
-  public emit(event: SequenceEmitEvent): void {
+  public emit(event: SequenceEmitEvent): boolean {
     this.owned = this.owned.filter((instance) => instance.phase !== 'done');
 
     const definition = this.registry.get(event.abilityId);
@@ -43,7 +43,7 @@ export class AbilitySequenceEmitter implements SequenceEmitter {
       // Unresolved targets are surfaced up front by findUnresolvedEmitTargets;
       // recorded here too so a live run can report it.
       if (!this.unresolved.includes(event.abilityId)) this.unresolved.push(event.abilityId);
-      return;
+      return false;
     }
 
     const placement = this.resolvePlacement(event);
@@ -65,6 +65,7 @@ export class AbilitySequenceEmitter implements SequenceEmitter {
     );
 
     this.owned.push(instance);
+    return true;
   }
 
   /** Destroys only the instances this emitter spawned. */

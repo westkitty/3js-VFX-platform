@@ -65,6 +65,8 @@ export class PerformanceHarness {
       this.ctx.terrain.update(simTime);
       this.ctx.indicatorMgr.update(dt);
       this.ctx.freehandCaster.update(simTime);
+      this.ctx.environment.update(dt, simTime);
+      this.ctx.sequenceRuntime.advance(dt);
       this.ctx.engine.renderer.render(this.ctx.engine.scene, this.ctx.engine.camera);
 
       const frameDuration = performance.now() - now;
@@ -97,6 +99,8 @@ export class PerformanceHarness {
       this.ctx.terrain.update(simTime);
       this.ctx.indicatorMgr.update(dt);
       this.ctx.freehandCaster.update(simTime);
+      this.ctx.environment.update(dt, simTime);
+      this.ctx.sequenceRuntime.advance(dt);
       this.ctx.engine.renderer.render(this.ctx.engine.scene, this.ctx.engine.camera);
 
       const frameDuration = performance.now() - now;

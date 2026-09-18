@@ -1,7 +1,7 @@
 # Operational State: AetherVFX
 
 <!-- operational-state:metadata
-{"schema_version":1,"project_id":"aethervfx","project_name":"AetherVFX Ability and Procedural VFX Engine","project_root":".","artifact_path":"","state_revision":21,"last_updated":"2026-08-16T10:45:00Z","current_baseline":{"identity":"Phase 6 complete: Performance, Visual Regression, and Mandatory Release Gates verified","state":"release-candidate","last_verified":"2026-08-16T10:45:00Z"},"scope_boundaries":["westkitty/3js-VFX-platform"],"linked_parent_state":null}
+{"schema_version":1,"project_id":"aethervfx","project_name":"AetherVFX Ability and Procedural VFX Engine","project_root":".","artifact_path":"","state_revision":22,"last_updated":"2026-09-18T18:33:00Z","current_baseline":{"identity":"Production authoring and environment expansion implemented locally; validation pending","state":"implemented-unverified","last_verified":"2026-08-16T10:45:00Z"},"scope_boundaries":["westkitty/3js-VFX-platform"],"linked_parent_state":null}
 -->
 
 ## 1. Project Identity and Scope
@@ -138,6 +138,15 @@
 - **State:** `verified` — production bundle builds cleanly in 4.99s, typecheck passes with 0 errors, comprehensive documentation and legal files present.
 <!-- /operational-state:entry -->
 
+
+<!-- operational-state:entry -->
+### VER-023 — Production Authoring & Environment Expansion
+- **State:** `implemented-unverified`.
+- Ability Factory, deterministic sequence debugger controls/trace, richer layered persistent mutations, lifecycle-owned environmental VFX, and six additional performance workloads were implemented against the existing seven-mode workbench.
+- Pre-stage scope inspection and `git diff --check` passed.
+- Runtime/typecheck/browser/visual/performance verification is **pending** because this checkout lacked a usable dependency install; a bounded `npm ci` attempt copied packages but remained stuck in npm install-script policy handling and did not expose local binaries. No validation pass is claimed.
+<!-- /operational-state:entry -->
+
 ## 11. Validation and Evidence Matrix
 
 | ID | State | Evidence | Decisive validation |
@@ -156,6 +165,7 @@
 | VER-019 | verified visual regression | `npm run test:visual` (8/8 golden snapshots PASS, diff < 0.05) | rerun `npm run test:visual` after shader or visual styling changes |
 | VER-020 | verified browser suite | `npm run test:browser` (8/8 functional tests PASS, security boundaries verified) | rerun `npm run test:browser` after App wiring changes |
 | VER-021 | verified shader safety | `npm run check:shader-safety` (8 shaders, 72 source files PASS) | rerun `npm run check:shader-safety` after GLSL shader changes |
+| VER-023 | implemented-unverified | source implementation + scope diff check; full runtime gates unavailable | run lint/schema/sequence/world/mutation/shader/perf/browser/visual/build and npm test before promoting |
 | VER-022 | verified packaging | `npm run build`, `npm run lint`, `.github/workflows/validate.yml`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | rerun after dependency or CI workflow changes |
 
 ## 12. Current Change Scope and Impact Radius
@@ -184,3 +194,4 @@
 | 19 | **Phase 5 persistent aftermath architecture.** Modularized into `MutationManager`, `ResidueManager`, `SurfaceQuery`, `TerrainDemo`, `TerrainManager`. 6 persistent archetypes, true undo/redo, 64-budget cap, zero leaks. |
 | 20 | **Phase 5 complete: Mutation redo and import ID reconciliation repair.** Repaired `MutationManager.redo()` to fully restore undone `MutationRecord` snapshots. Repaired `MutationManager.importJson()` to reconcile `idCounter` and `transactionCounter`. |
 | 21 | **Phase 6 complete: Performance, Visual Regression, and Release Gates.** Implemented real Performance Lab test harness with 10 deterministic scenarios (zero memory/texture leaks); automated baseline regression comparator (`benchmarks/performance/baseline.json`); Playwright visual regression suite with 8 golden snapshots (`tests/visual.spec.ts`); Playwright browser functional/security suite (`tests/browser.spec.ts`); GLSL shader safety gate (`scripts/shader-safety-check.ts`); GitHub Actions CI (`.github/workflows/validate.yml`); static preview build verification; licensing/provenance inventory (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `PROVENANCE.md`); and full framework documentation (`README.md`). All release gates verified. |
+| 22 | **Production authoring/environment expansion implemented-unverified.** Added schema-backed authoring workflow upgrades, sequence debugger stepping/trace, deterministic mutation layering/new archetypes, environmental VFX lifecycle system, and six additional performance scenarios. Validation remains pending because local dependency tooling was unavailable/stalled; no previous verified gate was downgraded or rewritten. |

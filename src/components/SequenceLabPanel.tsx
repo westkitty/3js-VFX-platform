@@ -11,7 +11,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Layers3, Play, RotateCcw, Square, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Layers3, Pause, Play, RotateCcw, Square, StepForward, Upload } from 'lucide-react';
 import { flattenNodes, leafDuration, nodeDuration, type SequenceDefinition } from '../sequence/SequenceModel';
 import type { SequenceRuntimeState } from '../sequence/SequenceRuntime';
 import { formatIssues } from '../schema/AbilityValidator';
@@ -27,6 +27,9 @@ interface Props {
   onRun: () => void;
   onRestart: () => void;
   onStop: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onStep: () => void;
   onImportSequence: (definition: SequenceDefinition) => void;
 }
 
@@ -43,7 +46,7 @@ const NODE_TONE: Record<string, string> = {
 
 export const SequenceLabPanel: React.FC<Props> = ({
   definitions, selectedId, runtimeState, ownedInstanceCount,
-  onSelectSequence, onRun, onRestart, onStop, onImportSequence,
+  onSelectSequence, onRun, onRestart, onStop, onPause, onResume, onStep, onImportSequence,
 }) => {
   const [importText, setImportText] = useState('');
   const [issues, setIssues] = useState<string[]>([]);
@@ -153,6 +156,7 @@ export const SequenceLabPanel: React.FC<Props> = ({
             {nodes.map(({ node, depth }) => {
               const isActive = runtimeState.activeNodeIds.includes(node.id);
               const isComplete = runtimeState.completedNodeIds.includes(node.id);
+              const isWaiting = runtimeState.waitingNodeIds.includes(node.id);
               const duration = node.type === 'sequence' || node.type === 'parallel'
                 ? nodeDuration(node)
                 : leafDuration(node);
@@ -161,7 +165,7 @@ export const SequenceLabPanel: React.FC<Props> = ({
                 <li
                   key={node.id}
                   data-testid={`sequence-node-${node.id}`}
-                  data-node-state={isComplete ? 'complete' : isActive ? 'active' : 'pending'}
+                  data-node-state={isComplete ? 'complete' : isWaiting ? 'waiting' : isActive ? 'active' : 'pending'}
                   style={{ paddingLeft: `${depth * 10}px` }}
                   className={`flex items-center justify-between gap-2 rounded px-1 py-0.5 ${
                     isActive ? 'bg-indigo-500/20 ring-1 ring-indigo-400/40' : isComplete ? 'opacity-50' : ''
@@ -170,13 +174,44 @@ export const SequenceLabPanel: React.FC<Props> = ({
                   <span className="truncate">
                     <span className={NODE_TONE[node.type] ?? 'text-slate-300'}>{node.type}</span>
                     <span className="text-slate-500"> · {node.label ?? node.id}</span>
+                    {'abilityId' in node && typeof node.abilityId === 'string' && (
+                      <span className="text-fuchsia-400"> · {node.abilityId}</span>
+                    )}
                   </span>
-                  <span className="shrink-0 text-slate-500">{duration.toFixed(2)}s</span>
+                  <span className="shrink-0 text-slate-500">
+                    {isComplete ? 'DONE' : isWaiting ? 'WAIT' : isActive ? 'NOW' : 'NEXT'} · {(runtimeState.nodeProgress[node.id] ?? 0).toFixed(2)} · {duration.toFixed(2)}s
+                  </span>
                 </li>
               );
             })}
           </ul>
         </div>
+
+        {runtimeState.failure && (
+          <div data-testid="sequence-failure" className="rounded border border-red-800/70 bg-red-950/30 p-2 text-[10px] font-mono text-red-300">
+            FAILURE · {runtimeState.failure}
+          </div>
+        )}
+
+        <section className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-[11px] font-mono text-cyan-300">EVENT TRACE</h3>
+            <button data-testid="sequence-trace-export"
+              onClick={() => setImportText(JSON.stringify({ schemaVersion: '1.0.0', events: runtimeState.trace }, null, 2))}
+              className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-200">
+              <Download className="w-3 h-3" /> Export trace
+            </button>
+          </div>
+          <div data-testid="sequence-trace" className="max-h-32 overflow-y-auto space-y-1 font-mono text-[9px]">
+            {runtimeState.trace.slice(-24).map((event) => (
+              <div key={event.index} className={event.kind === 'failure' ? 'text-red-300' : 'text-slate-400'}>
+                #{event.index} · {event.elapsed.toFixed(3)}s · {event.kind}
+                {event.nodeId ? ' · ' + event.nodeId : ''}
+                {event.abilityId ? ' · ' + event.abilityId : ''}
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="flex flex-col gap-2">
           <label className="text-[11px] font-mono text-slate-400">
@@ -221,22 +256,24 @@ export const SequenceLabPanel: React.FC<Props> = ({
         )}
 
         <div className="grid grid-cols-3 gap-2">
-          <button
-            data-testid="sequence-run" onClick={onRun} disabled={!selected}
-            className="flex items-center justify-center gap-1.5 py-2 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold"
-          >
-            <Play className="w-3.5 h-3.5" />Run
+          <button data-testid="sequence-run" onClick={runtimeState.status === 'paused' ? onResume : onRun} disabled={!selected}
+            className="flex items-center justify-center gap-1.5 py-2 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold">
+            <Play className="w-3.5 h-3.5" />{runtimeState.status === 'paused' ? 'Resume' : 'Run'}
           </button>
-          <button
-            data-testid="sequence-restart" onClick={onRestart} disabled={!selected}
-            className="flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold"
-          >
+          <button data-testid="sequence-pause" onClick={onPause} disabled={runtimeState.status !== 'running'}
+            className="flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 disabled:opacity-40 text-xs font-semibold">
+            <Pause className="w-3.5 h-3.5" />Pause
+          </button>
+          <button data-testid="sequence-step" onClick={onStep} disabled={!selected || runtimeState.status === 'complete' || runtimeState.status === 'failed'}
+            className="flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 disabled:opacity-40 text-xs font-semibold">
+            <StepForward className="w-3.5 h-3.5" />Step
+          </button>
+          <button data-testid="sequence-restart" onClick={onRestart} disabled={!selected}
+            className="flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 disabled:opacity-40 text-xs font-semibold">
             <RotateCcw className="w-3.5 h-3.5" />Restart
           </button>
-          <button
-            data-testid="sequence-stop" onClick={onStop} disabled={!selected}
-            className="flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold"
-          >
+          <button data-testid="sequence-stop" onClick={onStop} disabled={!selected}
+            className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded border border-slate-700 bg-slate-800 disabled:opacity-40 text-xs font-semibold">
             <Square className="w-3.5 h-3.5" />Stop
           </button>
         </div>

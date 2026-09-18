@@ -178,6 +178,7 @@ export class MutationManager {
       ownerId: input.ownerId,
       transactionId: this.activeTransaction ? this.activeTransaction.id : undefined,
       tags: input.tags ? [...input.tags] : undefined,
+      layer: input.layer ? { ...input.layer } : this.defaultLayer(input.type),
       params: input.params ? { ...input.params } : undefined,
     };
 
@@ -185,6 +186,10 @@ export class MutationManager {
     if (input.terrainDelta && this.activeTransaction) {
       this.activeTransaction.terrainDelta = input.terrainDelta;
     }
+
+    // Deterministic layer reconciliation happens before insertion and is recorded
+    // in the same transaction so undo/redo remains atomic.
+    this.reconcileLayer(record);
 
     // Enforce budgets before insertion
     this.enforceBudgetForType(record.type);
@@ -484,6 +489,43 @@ export class MutationManager {
 
   public getUndoCount(): number {
     return this.undoStack.length;
+  }
+
+
+  private defaultLayer(type: SurfaceMutationType): MutationRecord['layer'] {
+    if (type === 'fungal_bloom' || type === 'crystal') return { slot: 'growth', priority: type === 'crystal' ? 7 : 5 };
+    if (type === 'storm_charge') return { slot: 'charge', priority: 6 };
+    if (type === 'void_scar') return { slot: 'surface', priority: 9 };
+    if (type === 'arcane_fracture') return { slot: 'surface', priority: 7 };
+    if (type === 'lava') return { slot: 'surface', priority: 6 };
+    if (type === 'frost') return { slot: 'surface', priority: 4 };
+    return { slot: 'surface', priority: 3 };
+  }
+
+  private reconcileLayer(incoming: MutationRecord): void {
+    const layer = incoming.layer ?? this.defaultLayer(incoming.type);
+    const conflicts = this.getMutations().filter((existing) => {
+      const existingLayer = existing.layer ?? this.defaultLayer(existing.type);
+      if (existing.surfaceId != incoming.surfaceId || existingLayer.slot != layer.slot) return false;
+      const dx = existing.center[0] - incoming.center[0];
+      const dy = existing.center[1] - incoming.center[1];
+      const dz = existing.center[2] - incoming.center[2];
+      return Math.sqrt(dx * dx + dy * dy + dz * dz) <= Math.max(existing.radius, incoming.radius);
+    });
+
+    // At most three overlapping layers per semantic slot. Higher priority wins;
+    // equal priority resolves by older record first, making replay deterministic.
+    const ordered = [...conflicts, incoming].sort((a, b) => {
+      const ap = (a.layer ?? this.defaultLayer(a.type)).priority;
+      const bp = (b.layer ?? this.defaultLayer(b.type)).priority;
+      if (ap != bp) return bp - ap;
+      if (a.createdAt != b.createdAt) return a.createdAt - b.createdAt;
+      return a.id.localeCompare(b.id);
+    });
+    const keep = new Set(ordered.slice(0, 3).map((item) => item.id));
+    for (const existing of conflicts) {
+      if (!keep.has(existing.id)) this.removeMutation(existing.id);
+    }
   }
 
   private enforceBudgetForType(type: SurfaceMutationType): void {
