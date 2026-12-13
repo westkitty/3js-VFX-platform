@@ -81,6 +81,72 @@ for (let i = 0; i < 520; i++) {
 const starGeometry = new THREE.BufferGeometry(); starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
 scene.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0x93b8e9, size: 0.09, transparent: true, opacity: 0.55, sizeAttenuation: true, depthWrite: false })));
 
+// A physical observatory continues beyond the spell plane: a tiled causeway, repeated vault ribs,
+// carved side piers, a distant gate, and an enormous moon give the player real depth and scale.
+scene.add(new THREE.HemisphereLight(0x9cb9e8, 0x111322, 0.72));
+const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x131b2d, metalness: 0.32, roughness: 0.82, emissive: 0x090e1c, emissiveIntensity: 0.32, side: THREE.DoubleSide });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 120), floorMaterial);
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, -8.92, -28); scene.add(floor);
+const tileMaterials = [0x1a2237, 0x202943, 0x171f34].map(color => new THREE.MeshStandardMaterial({ color, metalness: 0.38, roughness: 0.76, emissive: 0x070b16, emissiveIntensity: 0.22 }));
+const tileGeometry = new THREE.BoxGeometry(4.75, 0.12, 7.72);
+for (let row = 0; row < 12; row++) {
+  const z = 16 - row * 7.9;
+  for (let col = -3; col <= 3; col++) {
+    if (Math.abs(col) === 3 && row > 2) continue;
+    const tile = new THREE.Mesh(tileGeometry, tileMaterials[(row * 3 + col + 9) % tileMaterials.length]);
+    tile.position.set(col * 4.82, -8.83, z); scene.add(tile);
+  }
+}
+const causewayMaterial = new THREE.MeshStandardMaterial({ color: 0x38425e, metalness: 0.72, roughness: 0.35, emissive: 0x101b35, emissiveIntensity: 0.32 });
+for (const side of [-1, 1]) {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 96), causewayMaterial);
+  rail.position.set(side * 10.1, -8.65, -27); scene.add(rail);
+  for (const z of [10, -8, -26, -44]) {
+    const pier = new THREE.Group(); pier.position.set(side * 14.35, -0.9, z); scene.add(pier);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.48, 15.4, 10), stone); pier.add(shaft);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.6, 10), brass); foot.position.y = -7.65; pier.add(foot);
+    const capital = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.52, 0.62, 10), brass); capital.position.y = 7.55; pier.add(capital);
+    const inset = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8.5, 0.18), new THREE.MeshBasicMaterial({ color: side < 0 ? 0x5bbed0 : 0x8271cc, transparent: true, opacity: 0.48 }));
+    inset.position.set(-side * 0.31, 0, 0.3); pier.add(inset);
+  }
+}
+// Perspective-scaled ribs repeat into the dark, visibly establishing the hall's vanishing point.
+const ribGeometry = new THREE.TorusGeometry(13.15, 0.105, 8, 112, Math.PI);
+for (const [z, scale] of [[-8, 1], [-24, 0.88], [-43, 0.74], [-65, 0.62]] as const) {
+  const rib = new THREE.Mesh(ribGeometry, new THREE.MeshStandardMaterial({ color: 0x3d496b, metalness: 0.78, roughness: 0.3, emissive: 0x172243, emissiveIntensity: 0.65 }));
+  rib.position.set(0, 0, z); rib.rotation.z = Math.PI / 2; rib.scale.setScalar(scale); scene.add(rib);
+}
+// Recessed floor sigils and the tiled center path lead from the player toward the spell plane.
+const floorSigilMaterial = new THREE.MeshBasicMaterial({ color: 0x6576ac, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+for (const z of [7, -12, -33, -56]) {
+  const sigil = new THREE.Mesh(new THREE.TorusGeometry(z === 7 ? 4.8 : 6.2, 0.028, 5, 96), floorSigilMaterial);
+  sigil.rotation.x = Math.PI / 2; sigil.position.set(0, -8.745, z); scene.add(sigil);
+}
+const seamPositions: number[] = [];
+for (let x = -30; x <= 30; x += 4.82) seamPositions.push(x, -8.755, 31, x, -8.755, -86);
+for (let z = 28; z >= -86; z -= 7.9) seamPositions.push(-31, -8.755, z, 31, -8.755, z);
+const seamGeometry = new THREE.BufferGeometry(); seamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3));
+scene.add(new THREE.LineSegments(seamGeometry, new THREE.LineBasicMaterial({ color: 0x7382aa, transparent: true, opacity: 0.1 })));
+// A great gate behind the resonator field and a distant moon make the arena part of a larger place.
+const gate = new THREE.Group(); gate.position.set(0, 0, -52); scene.add(gate);
+for (const [radius, tube, color] of [[9.45, 0.18, 0x647daf], [8.8, 0.045, 0x7be9df], [8.15, 0.035, 0xa68aff]] as const) {
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 128), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: tube > 0.1 ? 0.2 : 0.52, blending: THREE.AdditiveBlending, depthWrite: false }));
+  gate.add(hoop);
+}
+const gateCenter = new THREE.Mesh(new THREE.CircleGeometry(7.9, 96), new THREE.MeshBasicMaterial({ color: 0x304b86, transparent: true, opacity: 0.07, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+gate.add(gateCenter);
+const moonMaterial = new THREE.MeshStandardMaterial({ color: 0x56659d, metalness: 0.18, roughness: 0.9, emissive: 0x273666, emissiveIntensity: 0.42 });
+const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(5.3, 5), moonMaterial); moon.position.set(-18, 16, -105); scene.add(moon);
+const moonAura = new THREE.Mesh(new THREE.SphereGeometry(5.75, 32, 20), new THREE.MeshBasicMaterial({ color: 0x586dc3, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false })); moonAura.position.copy(moon.position); scene.add(moonAura);
+const moonOrbit = new THREE.Mesh(new THREE.TorusGeometry(6.9, 0.045, 6, 128), new THREE.MeshBasicMaterial({ color: 0x7a9eda, transparent: true, opacity: 0.34, depthWrite: false })); moonOrbit.position.copy(moon.position); moonOrbit.rotation.set(0.72, 0.15, -0.28); scene.add(moonOrbit);
+for (const side of [-1, 1]) {
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 1), new THREE.MeshStandardMaterial({ color: side < 0 ? 0x49c8cf : 0x9674e7, metalness: 0.34, roughness: 0.24, emissive: side < 0 ? 0x13505f : 0x311d63, emissiveIntensity: 1.25, transparent: true, opacity: 0.82 }));
+  crystal.position.set(side * 10.8, 2.1, -13); crystal.scale.set(0.78, 1.5, 0.72); crystal.rotation.set(0.22 * side, 0.3 * side, 0.14 * side); scene.add(crystal);
+  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: side < 0 ? 0x67e8de : 0xb39aff }));
+  lantern.position.set(side * 12.7, 5.1, -9); scene.add(lantern);
+  const light = new THREE.PointLight(side < 0 ? 0x47d9df : 0x946aff, 4.2, 17, 2.2); light.position.copy(lantern.position); scene.add(light);
+}
+
 interface TargetVisual { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.Mesh; telegraph: THREE.Line; telegraphPosition: THREE.BufferAttribute; telegraphDistance: THREE.BufferAttribute; label: THREE.Sprite; material: THREE.MeshBasicMaterial }
 const targetVisuals = new Map<string, TargetVisual>();
 const targetPalette: Record<string, number> = { Cinder: 0xff7b73, Tide: 0x62d9ff, Gale: 0xc18bff, Aether: 0x7dffe1 };
@@ -94,7 +160,9 @@ for (const t of sim.targets) {
   const haloMat = new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.1, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false });
   const halo = new THREE.Mesh(circle(t.radius * 1.8), haloMat); halo.position.z=-.01; group.add(halo);
   const ringMaterial = new THREE.MeshBasicMaterial({color,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false}); const ring = new THREE.Mesh(new THREE.RingGeometry(t.radius*.77,t.radius,64), ringMaterial); group.add(ring);
-  const coreMat = new THREE.MeshBasicMaterial({color,transparent:true,opacity:.4,depthWrite:false}); const core = new THREE.Mesh(circle(t.radius*.45),coreMat); core.position.z=.02; group.add(core);
+  const dimensionalRim = new THREE.Mesh(new THREE.TorusGeometry(t.radius * .86, .045, 7, 48), new THREE.MeshStandardMaterial({ color, metalness: .72, roughness: .24, emissive: color, emissiveIntensity: .48 })); dimensionalRim.position.z=.04; group.add(dimensionalRim);
+  const coreMat = new THREE.MeshBasicMaterial({color,transparent:true,opacity:.56,depthWrite:false}); const core = new THREE.Mesh(new THREE.SphereGeometry(t.radius*.4,20,14),coreMat); core.position.z=.07; group.add(core);
+  const crown = new THREE.Mesh(new THREE.OctahedronGeometry(t.radius*.15,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8})); crown.position.set(0,t.radius*1.22,.08); group.add(crown);
   const telegraphGeom = new THREE.BufferGeometry();
   const telegraphPosition = new THREE.BufferAttribute(new Float32Array(6),3).setUsage(THREE.DynamicDrawUsage);
   const telegraphDistance = new THREE.BufferAttribute(new Float32Array(2),1).setUsage(THREE.DynamicDrawUsage);
