@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#090d1c" />
+  <title>AetherVFX — The Spell That Divides</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main id="app">
+    <canvas id="arena" aria-label="Aether VFX spell arena. Pointer or touch selects and steers branches."></canvas>
+    <header class="topbar">
+      <div class="brand"><span class="sigil">✦</span><div><div class="eyebrow">AETHERVFX / LIVE PERFORMANCE</div><h1>THE SPELL THAT DIVIDES</h1></div></div>
+      <div class="mode-switch" role="group" aria-label="Game mode"><button id="arcadeMode" class="mode active">ARCADE <span>02:00</span></button><button id="practiceMode" class="mode">PRACTICE <span>∞</span></button></div>
+      <div class="top-actions"><button id="soundToggle" class="icon-button" aria-label="Toggle audio">♫ <span>OFF</span></button><button id="pauseButton" class="icon-button" aria-label="Pause or resume">Ⅱ</button></div>
+    </header>
+    <aside class="score-panel glass">
+      <div class="metric"><span>SCORE</span><strong id="score">000000</strong></div>
+      <div class="metric-row"><div class="metric"><span>CHAIN</span><strong id="chain">×0</strong></div><div class="metric"><span>PRECISION</span><strong id="precision">—</strong></div></div>
+      <div class="metric-row"><div class="metric"><span>EFFICIENCY</span><strong id="efficiency">100%</strong></div><div class="metric"><span>TIME</span><strong id="time">02:00</strong></div></div>
+      <div class="score-rule"></div><div class="panel-label">RESONATORS <span id="targetCount">04 / 04</span></div>
+      <div class="target-list" id="targetList"></div>
+    </aside>
+    <section class="branch-panel glass" aria-live="polite">
+      <div class="panel-label">ACTIVE BRANCHES <span id="branchCount">0 / 8</span></div>
+      <div id="branchList" class="branch-list"><div class="empty-state">Cast to begin your performance</div></div>
+      <div class="energy-total"><span>FIELD ENERGY</span><b id="energyTotal">0</b></div>
+    </section>
+    <div class="center-message" id="centerMessage" aria-live="polite"></div>
+    <section class="actions" aria-label="Spell actions">
+      <button id="castButton" class="action cast" aria-label="Cast spell, Space"><span class="action-icon">✧</span><span>CAST</span><kbd>SPACE</kbd></button>
+      <button id="splitButton" class="action split" aria-label="Split selected branch"><span class="action-icon">⑂</span><span>SPLIT</span><kbd>S</kbd></button>
+      <button id="mergeButton" class="action merge" aria-label="Merge selected branch with a nearby compatible branch"><span class="action-icon">⤳</span><span>MERGE</span><kbd>M</kbd></button>
+      <button id="resetButton" class="action reset" aria-label="Reset performance"><span class="action-icon">↻</span><span>RESET</span><kbd>R</kbd></button>
+    </section>
+    <details class="settings glass"><summary>ACCESSIBILITY & PERFORMANCE</summary><div class="settings-grid">
+      <label><input id="slowToggle" type="checkbox"> Slower practice</label><label><input id="assistToggle" type="checkbox"> Aim assistance</label><label><input id="motionToggle" type="checkbox"> Reduced motion</label>
+      <label class="audio-row"><input id="audioToggle" type="checkbox"> Audio</label><label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.28"></label>
+      <button id="exportButton" class="utility">Export event JSON</button><label class="utility import">Replay JSON<input id="importFile" type="file" accept="application/json,.json"></label>
+    </div></details>
+    <footer class="help"><span>SPACE CAST</span><i></i><span>Q / E SELECT</span><i></i><span>← → STEER</span><i></i><span>↑ ↓ THRUST</span><i></i><span>ESC PAUSE / CANCEL</span></footer>
+    <div class="perf">FRAME P95 <b id="perf">—</b></div>
+    <div id="toast" class="toast" role="status"></div>
+    <div class="progress-track"><div id="timeProgress"></div></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

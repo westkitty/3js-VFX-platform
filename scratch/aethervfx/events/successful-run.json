@@ -1,0 +1,104 @@
+{
+  "format": "aethervfx-performance-v1",
+  "seed": 18472,
+  "mode": "arcade",
+  "fixedStep": 0.016666666666666666,
+  "settings": {
+    "slowPractice": false,
+    "aimAssist": false,
+    "reducedMotion": false
+  },
+  "events": [
+    {
+      "tick": 1,
+      "action": "cast"
+    },
+    {
+      "tick": 2,
+      "action": "aim",
+      "branchId": 1,
+      "x": -2,
+      "y": 3
+    },
+    {
+      "tick": 37,
+      "action": "aim",
+      "branchId": 1,
+      "x": -1.224054765814476,
+      "y": 2.4924405546387822
+    },
+    {
+      "tick": 73,
+      "action": "aim",
+      "branchId": 1,
+      "x": -1.3306515531414114,
+      "y": 2.687866769774337
+    },
+    {
+      "tick": 109,
+      "action": "aim",
+      "branchId": 1,
+      "x": 1.7163642485181305,
+      "y": 4.633239319721048
+    },
+    {
+      "tick": 145,
+      "action": "aim",
+      "branchId": 1,
+      "x": 6.153467396331398,
+      "y": 1.5305527526391358
+    },
+    {
+      "tick": 181,
+      "action": "aim",
+      "branchId": 1,
+      "x": 6.248995171193117,
+      "y": 1.461159535086246
+    },
+    {
+      "tick": 217,
+      "action": "aim",
+      "branchId": 1,
+      "x": 2.282728004112842,
+      "y": -2.6390605699859617
+    },
+    {
+      "tick": 253,
+      "action": "aim",
+      "branchId": 1,
+      "x": 2.2867509793616385,
+      "y": -2.868782508628686
+    }
+  ],
+  "activations": [
+    {
+      "tick": 96,
+      "targetId": "Cinder",
+      "branchId": 1,
+      "energy": 100,
+      "precision": 0.06552104126664493
+    },
+    {
+      "tick": 138,
+      "targetId": "Aether",
+      "branchId": 1,
+      "energy": 80,
+      "precision": 0.0006771860435867971
+    },
+    {
+      "tick": 204,
+      "targetId": "Gale",
+      "branchId": 1,
+      "energy": 62,
+      "precision": 0.007207342743648759
+    },
+    {
+      "tick": 285,
+      "targetId": "Tide",
+      "branchId": 1,
+      "energy": 30,
+      "precision": 0.06014484616352145
+    }
+  ],
+  "score": 632
+}
