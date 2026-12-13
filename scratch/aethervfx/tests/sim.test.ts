@@ -103,7 +103,7 @@ test('replay preserves seeded split effects as well as physics state', () => {
   const recording=first.exportEvents();
   const replay=new SpellSimulation();let replayEffects=0;replay.onEffect=()=>{replay.rng.next();replayEffects++;};
   replay.loadReplay(recording.events,recording.settings);replay.step();replay.step();
-  assert.equal(firstEffects,1);assert.equal(replayEffects,firstEffects);
+  assert.equal(firstEffects,2);assert.equal(replayEffects,firstEffects);
   close(replay.rng.next(),first.rng.next());
 });
 
@@ -142,6 +142,19 @@ test('editable performance event JSON completes a successful normal-input run an
   assert.equal(sim.events.length,sequence.events.length);
 });
 
+test('interactive first-person cast recording reaches and deterministically replays all four resonators', () => {
+  const path=fileURLToPath(new URL('../events/first-person-run.json',import.meta.url));
+  const tape=JSON.parse(readFileSync(path,'utf8'));
+  assert.equal(validatePerformanceRecording(tape,18472),true);
+  const cast=tape.events.find((event:{action:string})=>event.action==='cast');
+  assert.ok(Number.isFinite(cast.x)&&Number.isFinite(cast.y)&&Number.isFinite(cast.value));
+  const run=()=>{const sim=new SpellSimulation();sim.loadReplay(tape.events,tape.settings,tape.mode);for(let i=0;i<400;i++)sim.step();return sim;};
+  const first=run(),again=run();
+  assert.deepEqual(first.activations.map(a=>({tick:a.tick,targetId:a.targetId,branchId:a.branchId,energy:a.energy})),tape.activations.map((a:{tick:number;targetId:string;branchId:number;energy:number})=>({tick:a.tick,targetId:a.targetId,branchId:a.branchId,energy:a.energy})));
+  assert.deepEqual(again.activations,first.activations);first.activations.forEach((a,i)=>close(a.precision,tape.activations[i].precision,1e-10));
+  assert.equal(first.score,tape.score);assert.equal(first.score,638);close(first.efficiency,94);
+});
+
 test('retired branch records are reclaimed across repeated split/merge operations', () => {
   const sim=new SpellSimulation();sim.cast();sim.step();
   let cycles=0;
@@ -155,6 +168,20 @@ test('retired branch records are reclaimed across repeated split/merge operation
   }
   assert.ok(cycles>=5,'the sequence sustains repeated authored operations');
   close(sim.remainingEnergy+sim.spentEnergy,100);
+});
+
+test('aimed first-person casts preserve their wand origin and heading in replay', () => {
+  const first=new SpellSimulation();assert.equal(first.cast({x:.35,y:-.25,angle:Math.PI/3}),true);first.step();
+  const tape=first.exportEvents();assert.deepEqual(tape.events[0],{tick:1,action:'cast',x:.35,y:-.25,value:Math.PI/3});
+  const replay=new SpellSimulation();replay.loadReplay(tape.events,tape.settings,tape.mode);replay.step();
+  close(replay.selected!.x,first.selected!.x);close(replay.selected!.y,first.selected!.y);close(replay.selected!.vx,first.selected!.vx);close(replay.selected!.vy,first.selected!.vy);
+  assert.equal(validatePerformanceRecording(tape,first.seed),true);
+});
+
+test('aim assistance respects the deliberate first-person cast bearing before correcting', () => {
+  const sim=new SpellSimulation();sim.aimAssist=true;assert.equal(sim.cast({x:.2,y:-.4,angle:0}),true);
+  for(let i=0;i<20;i++)sim.step();
+  assert.ok(sim.selected!.vx>5.39);assert.ok(Math.abs(sim.selected!.vy)<1e-8);
 });
 
 test('replay validation rejects malformed actions and unreachable arcade timestamps', () => {

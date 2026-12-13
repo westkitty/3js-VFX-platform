@@ -1,0 +1,57 @@
+{
+  "format": "aethervfx-performance-v1",
+  "seed": 18472,
+  "mode": "arcade",
+  "fixedStep": 0.016666666666666666,
+  "settings": {
+    "slowPractice": false,
+    "aimAssist": false,
+    "reducedMotion": false
+  },
+  "events": [
+    {
+      "tick": 19,
+      "action": "setting",
+      "setting": "aimAssist",
+      "enabled": true
+    },
+    {
+      "tick": 19,
+      "action": "cast",
+      "x": 0.2523977942986959,
+      "y": -0.32328550235801445,
+      "value": 2.0602565614398474
+    }
+  ],
+  "activations": [
+    {
+      "tick": 44,
+      "targetId": "Cinder",
+      "branchId": 1,
+      "energy": 100,
+      "precision": 0.05099481587424859
+    },
+    {
+      "tick": 126,
+      "targetId": "Aether",
+      "branchId": 1,
+      "energy": 80,
+      "precision": 0.03700552341676644
+    },
+    {
+      "tick": 183,
+      "targetId": "Gale",
+      "branchId": 1,
+      "energy": 62,
+      "precision": 0.04759327570592098
+    },
+    {
+      "tick": 256,
+      "targetId": "Tide",
+      "branchId": 1,
+      "energy": 30,
+      "precision": 0.057917116834432014
+    }
+  ],
+  "score": 638
+}

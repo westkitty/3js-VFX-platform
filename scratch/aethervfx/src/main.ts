@@ -10,12 +10,40 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.setClearColor(0x080d1a, 0);
 const scene = new THREE.Scene();
-const camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 0.1, 100);
-camera.position.set(0, 0, 40); camera.lookAt(0, 0, 0);
+scene.background = new THREE.Color(0x070b17);
+scene.fog = new THREE.FogExp2(0x080d1c, 0.0045);
+scene.add(new THREE.AmbientLight(0x7385b8, 1.2));
+const thresholdLight = new THREE.PointLight(0x68e8df, 15, 55, 2); thresholdLight.position.set(0, 7, 8); scene.add(thresholdLight);
+// First-person viewpoint looking through the standing spell field from its observatory threshold.
+const camera = new THREE.PerspectiveCamera(46, 1.5, 0.1, 180);
+camera.position.set(0, 0, 20); camera.rotation.order = 'YXZ'; camera.lookAt(0, 0, 0); scene.add(camera);
+let yaw = 0, pitch = 0;
 
 const colors = [0x70f6e6, 0xffd06f, 0xa897ff, 0xff81bd, 0x8cbcff, 0xc1ff8c, 0xff976f, 0x85d7ff];
 const mat = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: false, blending: opacity < 1 ? THREE.AdditiveBlending : THREE.NormalBlending });
 const circle = (radius: number, segments = 64) => new THREE.CircleGeometry(radius, segments);
+
+// Camera-mounted sleeve, hand and focus crystal provide a real first-person casting reference.
+const wizardRig = new THREE.Group(); camera.add(wizardRig);
+const robeMat = new THREE.MeshBasicMaterial({ color: 0x22284a, depthTest: false, toneMapped: false });
+const gloveMat = new THREE.MeshBasicMaterial({ color: 0xc9b9a0, depthTest: false, toneMapped: false });
+const shaftMat = new THREE.MeshBasicMaterial({ color: 0x574a3f, depthTest: false, toneMapped: false });
+const goldMat = new THREE.MeshBasicMaterial({ color: 0xd0ad66, depthTest: false, toneMapped: false });
+const crystalMat = new THREE.MeshBasicMaterial({ color: 0x77fff0, depthTest: false, toneMapped: false });
+const addRod = (start: THREE.Vector3, end: THREE.Vector3, radiusTop: number, radiusBottom: number, material: THREE.Material) => {
+  const direction = end.clone().sub(start); const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, direction.length(), 9), material);
+  mesh.position.copy(start).add(end).multiplyScalar(.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.normalize()); mesh.renderOrder = 10; wizardRig.add(mesh); return mesh;
+};
+addRod(new THREE.Vector3(.54,-.85,-.85),new THREE.Vector3(.48,-.35,-1.48),.17,.24,robeMat);
+const castingHand = new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),gloveMat);castingHand.position.set(.47,-.33,-1.48);castingHand.scale.set(.9,.8,.72);castingHand.renderOrder=11;wizardRig.add(castingHand);
+addRod(new THREE.Vector3(.48,-.4,-1.5),new THREE.Vector3(.17,.25,-2.15),.045,.075,shaftMat);
+addRod(new THREE.Vector3(.34,-.1,-1.86),new THREE.Vector3(.29,.0,-1.96),.09,.09,goldMat);
+const focusCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(.14,1),crystalMat);focusCrystal.position.set(.17,.25,-2.17);focusCrystal.renderOrder=12;wizardRig.add(focusCrystal);
+const crystalHalo = new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:0x63e6dc,transparent:true,opacity:.18,depthTest:false,depthWrite:false,toneMapped:false}));crystalHalo.position.copy(focusCrystal.position);crystalHalo.renderOrder=9;wizardRig.add(crystalHalo);
+addRod(new THREE.Vector3(-.48,-.9,-.9),new THREE.Vector3(-.38,-.55,-1.35),.18,.23,robeMat);
+const offHand = new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),gloveMat);offHand.position.set(-.37,-.53,-1.37);offHand.scale.set(.9,.8,.72);offHand.renderOrder=11;wizardRig.add(offHand);
+let spellKick = 0;
+const focusOrigin = new THREE.Object3D();focusOrigin.position.copy(focusCrystal.position);wizardRig.add(focusOrigin);wizardRig.scale.setScalar(.25);wizardRig.position.set(.2,-.4,-2.25);
 
 // Persistent arena geometry: one bounded grid and four target indicator assemblies.
 const gridPositions: number[] = [];
@@ -31,6 +59,27 @@ for (const x of runePositions) {
   scene.add(new THREE.Line(g,new THREE.LineDashedMaterial({color:0x8c83d3,transparent:true,opacity:.12,dashSize:.14,gapSize:.34})));
   (scene.children[scene.children.length - 1] as THREE.Line).computeLineDistances();
 }
+
+// A sparse physical frame and distant points of light turn the flat spell plane into an inhabited threshold.
+const stone = new THREE.MeshStandardMaterial({ color: 0x202943, metalness: 0.58, roughness: 0.52 });
+const brass = new THREE.MeshStandardMaterial({ color: 0x687b9d, metalness: 0.8, roughness: 0.3, emissive: 0x101b31 });
+const arch = new THREE.Mesh(new THREE.TorusGeometry(13.45, 0.075, 8, 144, Math.PI), brass);
+arch.position.set(0, 0, -2.2); arch.rotation.z = Math.PI / 2; scene.add(arch);
+for (const side of [-1, 1]) {
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 17.2, 10), stone);
+  pillar.position.set(side * 13.35, 0, -2.1); scene.add(pillar);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 0.7), brass);
+  crown.position.set(side * 13.35, 8.55, -2.1); scene.add(crown);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.55, 0.85), brass);
+  foot.position.set(side * 13.35, -8.65, -2.1); scene.add(foot);
+}
+const starPositions: number[] = [];
+for (let i = 0; i < 520; i++) {
+  const a = i * 2.399963; const radius = 14 + ((i * 37) % 290) / 10;
+  starPositions.push(Math.cos(a) * radius, Math.sin(a) * radius * 0.68, -15 - ((i * 19) % 180) / 10);
+}
+const starGeometry = new THREE.BufferGeometry(); starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+scene.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0x93b8e9, size: 0.09, transparent: true, opacity: 0.55, sizeAttenuation: true, depthWrite: false })));
 
 interface TargetVisual { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.Mesh; telegraph: THREE.Line; telegraphPosition: THREE.BufferAttribute; telegraphDistance: THREE.BufferAttribute; label: THREE.Sprite; material: THREE.MeshBasicMaterial }
 const targetVisuals = new Map<string, TargetVisual>();
@@ -112,23 +161,69 @@ function syncVisuals(time:number){
 
 function updateTransientVfx(dt:number){if(dt<=0)return;for(const pulse of pulsePool){if(pulse.life<=0)continue;pulse.life=Math.max(0,pulse.life-dt);const progress=1-pulse.life/pulse.duration;pulse.mesh.scale.setScalar(.1+pulse.radius*progress);pulse.material.opacity=Math.max(0,Math.sin(Math.PI*(.12+.78*progress))*.72);if(pulse.life===0){pulse.mesh.visible=false;pulse.material.opacity=0;}}for(const p of particles){if(p.life<=0)continue;p.life=Math.max(0,p.life-dt);p.mesh.position.x+=p.vx*dt;p.mesh.position.y+=p.vy*dt;const decay=Math.pow(.985,dt*60);p.vx*=decay;p.vy*=decay;(p.mesh.material as THREE.MeshBasicMaterial).opacity=Math.max(0,p.life/p.max);}}
 
-let viewport={left:0,bottom:0,width:1,height:1};function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));const ratio=1.5;const cssW=Math.min(w,h*ratio);const cssH=cssW/ratio;const top=Math.max(0,(h-cssH)*.48);viewport={left:(w-cssW)/2,bottom:h-top-cssH,width:cssW,height:cssH};camera.left=-12;camera.right=12;camera.top=8;camera.bottom=-8;camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();
-function toWorld(e:PointerEvent){const r=canvas.getBoundingClientRect();const px=e.clientX-viewport.left,py=e.clientY-(r.height-(viewport.bottom+viewport.height));return {x:((px/viewport.width)*24)-12,y:8-((py/viewport.height)*16)};}
+let viewport={left:0,bottom:0,width:1,height:1};
+function resize(){
+  const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));
+  const ratio=1.5,cssW=Math.min(w,h*ratio),cssH=cssW/ratio,top=(h-cssH)/2;
+  viewport={left:(w-cssW)/2,bottom:h-top-cssH,width:cssW,height:cssH};camera.aspect=viewport.width/viewport.height;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);resize();
+const raycaster=new THREE.Raycaster();const pointerNdc=new THREE.Vector2();const movementKeys=new Set<string>();
+function planeHit(origin:THREE.Vector3,direction:THREE.Vector3){
+  const distance=-origin.z/direction.z;
+  const point=direction.z<-.015&&distance>0?origin.clone().addScaledVector(direction,distance):origin.clone().addScaledVector(direction,24);
+  return{x:THREE.MathUtils.clamp(point.x,-11.7,11.7),y:THREE.MathUtils.clamp(point.y,-7.7,7.7)};
+}
+function screenToWorld(clientX:number,clientY:number){
+  const rect=canvas.getBoundingClientRect(),top=rect.height-(viewport.bottom+viewport.height);
+  pointerNdc.set(((clientX-viewport.left)/viewport.width)*2-1,1-((clientY-top)/viewport.height)*2);
+  raycaster.setFromCamera(pointerNdc,camera);return planeHit(raycaster.ray.origin,raycaster.ray.direction);
+}
+function crosshairPoint(){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);return planeHit(raycaster.ray.origin,raycaster.ray.direction);}
+function wandPoint(){camera.updateMatrixWorld(true);const origin=focusOrigin.getWorldPosition(new THREE.Vector3()),direction=camera.getWorldDirection(new THREE.Vector3());return planeHit(origin,direction);}
 function selectNearest(x:number,y:number):Branch|undefined{return sim.branches.filter(b=>b.alive).map(b=>({b,d:Math.hypot(b.x-x,b.y-y)})).sort((a,c)=>a.d-c.d)[0]?.b;}
-let pointerDown=false,lastAimTick=-10;
-canvas.addEventListener('pointerdown',e=>{if(sim.paused||sim.finished)return;canvas.setPointerCapture(e.pointerId);pointerDown=true;const p=toWorld(e);const near=selectNearest(p.x,p.y);if(near&&Math.hypot(near.x-p.x,near.y-p.y)<1.35)sim.selectedId=near.id;if(sim.selected)sim.aim(p.x,p.y);drawHud(true);});
-canvas.addEventListener('pointermove',e=>{if(!pointerDown||!sim.selected)return;if(sim.tick-lastAimTick>=4){const p=toWorld(e);sim.aim(p.x,p.y);lastAimTick=sim.tick;}});canvas.addEventListener('pointerup',()=>pointerDown=false);canvas.addEventListener('pointercancel',()=>pointerDown=false);
-function cast(){if(!sim.cast()){notify(sim.activeCount?'Only one initial cast per performance':'Cast unavailable');return;}center.textContent='';drawHud(true);playTone(520);}
+function cast(point=crosshairPoint()){
+  const origin=wandPoint(),angle=Math.atan2(point.y-origin.y,point.x-origin.x);
+  if(!sim.cast({x:origin.x,y:origin.y,angle})){notify(sim.activeCount?'Only one initial cast per performance':'Cast unavailable');return;}
+  spellKick=1;center.textContent='';drawHud(true);playTone(520);
+}
 function split(){if(!sim.split())notify(sim.activeCount>=MAX_BRANCHES?'Branch limit reached':'Select an active branch with at least 10 energy');else{notify('Split · 7 energy operation cost');drawHud(true);playTone(790);}}
 function merge(){if(!sim.merge())notify('No compatible branch within merge range');else{notify('Merged · 5% energy operation loss');drawHud(true);playTone(440);}}
-$('castButton').addEventListener('click',cast);$('splitButton').addEventListener('click',split);$('mergeButton').addEventListener('click',merge);$('resetButton').addEventListener('click',()=>{sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';notify('Performance reset');drawHud();});
-$('arcadeMode').addEventListener('click',()=>{sim.reset('arcade');$('app').classList.remove('paused','finished');center.textContent='';$('arcadeMode').classList.add('active');$('practiceMode').classList.remove('active');drawHud();});$('practiceMode').addEventListener('click',()=>{sim.reset('practice');$('app').classList.remove('paused','finished');center.textContent='PRACTICE · NO TIME LIMIT';$('practiceMode').classList.add('active');$('arcadeMode').classList.remove('active');drawHud();});
+$('castButton').addEventListener('click',()=>cast());$('splitButton').addEventListener('click',split);$('mergeButton').addEventListener('click',merge);$('resetButton').addEventListener('click',()=>{sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';notify('Performance reset');drawHud();});
+$('arcadeMode').addEventListener('click',()=>{sim.reset('arcade');$('app').classList.remove('paused','finished');center.textContent='';$('arcadeMode').classList.add('active');$('practiceMode').classList.remove('active');drawHud();});
+$('practiceMode').addEventListener('click',()=>{sim.reset('practice');$('app').classList.remove('paused','finished');center.textContent='PRACTICE · NO TIME LIMIT';$('practiceMode').classList.add('active');$('arcadeMode').classList.remove('active');drawHud();});
 function togglePause(){if(sim.finished)return;sim.paused=!sim.paused;$('app').classList.toggle('paused',sim.paused);}
 $('pauseButton').addEventListener('click',togglePause);
 $('slowToggle').addEventListener('change',e=>sim.setSetting('slowPractice',(e.target as HTMLInputElement).checked));$('assistToggle').addEventListener('change',e=>sim.setSetting('aimAssist',(e.target as HTMLInputElement).checked));$('motionToggle').addEventListener('change',e=>sim.setSetting('reducedMotion',(e.target as HTMLInputElement).checked));
 const setAudio=(enabled:boolean)=>{aimSound=enabled;($('audioToggle') as HTMLInputElement).checked=enabled;$('soundToggle').innerHTML=enabled?'♫ <span>ON</span>':'♫ <span>OFF</span>';};$('soundToggle').addEventListener('click',()=>setAudio(!aimSound));$('audioToggle').addEventListener('change',e=>setAudio((e.target as HTMLInputElement).checked));$('volume').addEventListener('input',e=>{if(audioGain)audioGain.gain.value=Number((e.target as HTMLInputElement).value)*.08;});
 function cycleSelection(direction:number){const live=sim.branches.filter(b=>b.alive);if(!live.length)return;let i=live.findIndex(b=>b.id===sim.selectedId);i=(i+direction+live.length)%live.length;sim.selectedId=live[i].id;drawHud(true);}
-window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;if(target.matches('input,textarea,select,[contenteditable="true"]')||(target.matches('button,summary')&&(e.code==='Space'||e.code==='Enter')))return;if(e.code==='Space'){ e.preventDefault();cast();}else if(e.key.toLowerCase()==='q')cycleSelection(-1);else if(e.key.toLowerCase()==='e')cycleSelection(1);else if(e.key.toLowerCase()==='s')split();else if(e.key.toLowerCase()==='m')merge();else if(e.key.toLowerCase()==='r'){sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';drawHud();}else if(e.key==='Escape'){if(sim.paused)togglePause();else if(pointerDown||(sim.selected&&sim.selected.desiredAngle!==null)){pointerDown=false;sim.cancel();notify('Aim cancelled');}else togglePause();}else if(e.key==='ArrowLeft'){e.preventDefault();sim.turn(-1);}else if(e.key==='ArrowRight'){e.preventDefault();sim.turn(1);}else if(e.key==='ArrowUp'){e.preventDefault();sim.boost(1);}else if(e.key==='ArrowDown'){e.preventDefault();sim.boost(-1);}});
+const focusButton=$<HTMLButtonElement>('focusButton');
+focusButton.addEventListener('click',()=>{if('requestPointerLock'in canvas)canvas.requestPointerLock();else notify('Mouse capture is not available in this browser');});
+document.addEventListener('pointerlockchange',()=>{const focused=document.pointerLockElement===canvas;$('app').classList.toggle('in-focus',focused);focusButton.hidden=focused;if(focused){focusButton.blur();canvas.focus({preventScroll:true});}else movementKeys.clear();});
+document.addEventListener('pointerlockerror',()=>notify('Could not capture mouse · use click-to-aim instead'));
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+let pointerDown=false,lastAimTick=-10;
+canvas.addEventListener('pointerdown',e=>{
+  if(sim.paused||sim.finished)return;
+  if(document.pointerLockElement===canvas){const p=crosshairPoint();if(!sim.hasCast)cast(p);else if(sim.selected)sim.aim(p.x,p.y);return;}
+  canvas.setPointerCapture(e.pointerId);pointerDown=true;const p=screenToWorld(e.clientX,e.clientY);
+  if(!sim.hasCast)cast(p);else{const near=selectNearest(p.x,p.y);if(near&&Math.hypot(near.x-p.x,near.y-p.y)<1.35)sim.selectedId=near.id;if(sim.selected)sim.aim(p.x,p.y);}
+  drawHud(true);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(document.pointerLockElement===canvas){yaw=THREE.MathUtils.clamp(yaw-e.movementX*.0022,-1.1,1.1);pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0022,-.58,.58);camera.rotation.set(pitch,yaw,0,'YXZ');if(!sim.paused&&sim.hasCast&&sim.selected&&sim.tick-lastAimTick>=4){const p=crosshairPoint();sim.aim(p.x,p.y);lastAimTick=sim.tick;}return;}
+  if(!pointerDown||!sim.selected)return;if(sim.tick-lastAimTick>=4){const p=screenToWorld(e.clientX,e.clientY);sim.aim(p.x,p.y);lastAimTick=sim.tick;}
+});
+canvas.addEventListener('pointerup',()=>pointerDown=false);canvas.addEventListener('pointercancel',()=>pointerDown=false);
+window.addEventListener('keydown',e=>{
+  const target=e.target as HTMLElement;if(target.matches('input,textarea,select,[contenteditable="true"]')||(target.matches('button,summary')&&(e.code==='Space'||e.code==='Enter')))return;
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){movementKeys.add(e.code);e.preventDefault();return;}
+  if(e.code==='Space'){e.preventDefault();cast();}else if(e.key.toLowerCase()==='q')cycleSelection(-1);else if(e.key.toLowerCase()==='e')cycleSelection(1);else if(e.key.toLowerCase()==='f')split();else if(e.key.toLowerCase()==='m')merge();
+  else if(e.key.toLowerCase()==='r'){sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';drawHud();}
+  else if(e.key==='Escape'){if(document.pointerLockElement===canvas)document.exitPointerLock();else if(sim.paused)togglePause();else if(pointerDown||(sim.selected&&sim.selected.desiredAngle!==null)){pointerDown=false;sim.cancel();notify('Aim cancelled');}else togglePause();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();sim.turn(-1);}else if(e.key==='ArrowRight'){e.preventDefault();sim.turn(1);}else if(e.key==='ArrowUp'){e.preventDefault();sim.boost(1);}else if(e.key==='ArrowDown'){e.preventDefault();sim.boost(-1);}
+});
+window.addEventListener('keyup',e=>movementKeys.delete(e.code));window.addEventListener('blur',()=>movementKeys.clear());
 $('exportButton').addEventListener('click',()=>{const data=JSON.stringify(sim.exportEvents(),null,2);const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`aethervfx-performance-${sim.seed}-${Date.now()}.json`;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Performance event JSON exported');});
 $('importFile').addEventListener('change',async e=>{
   const input=e.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
@@ -143,5 +238,13 @@ $('importFile').addEventListener('change',async e=>{
   }catch{notify('Could not read AetherVFX event JSON');}finally{input.value='';}
 });
 
-let lastFrame=performance.now(),accumulator=0;function animate(now:number){const frameStart=performance.now();requestAnimationFrame(animate);const wallDelta=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;let visualDelta=0;if(!sim.paused&&!sim.finished){accumulator+=wallDelta;let steps=0;while(accumulator>=FIXED_DT&&steps<8){visualDelta+=sim.step();accumulator-=FIXED_DT;steps++;}if(steps===8)accumulator=0;}updateTransientVfx(visualDelta);syncVisuals(sim.clock.simulationTime);drawHud();renderer.setScissorTest(true);renderer.setViewport(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.setScissor(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.render(scene,camera);frameSamples.push(performance.now()-frameStart);if(frameSamples.length>600)frameSamples.shift();}
+let lastFrame=performance.now(),accumulator=0;function animate(now:number){
+  const frameStart=performance.now();requestAnimationFrame(animate);const wallDelta=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;let visualDelta=0;
+  if(!sim.paused&&!sim.finished){
+    const forward=Number(movementKeys.has('KeyW'))-Number(movementKeys.has('KeyS')),strafe=Number(movementKeys.has('KeyD'))-Number(movementKeys.has('KeyA'));
+    if(forward||strafe){const move=3.2*wallDelta;camera.position.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*forward)*move;camera.position.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*forward)*move;camera.position.x=THREE.MathUtils.clamp(camera.position.x,-6,6);camera.position.z=THREE.MathUtils.clamp(camera.position.z,12,31);}
+    accumulator+=wallDelta;let steps=0;while(accumulator>=FIXED_DT&&steps<8){visualDelta+=sim.step();accumulator-=FIXED_DT;steps++;}if(steps===8)accumulator=0;
+  }
+  spellKick=Math.max(0,spellKick-wallDelta*3.5);wizardRig.position.set(.2+Math.sin(now*.0014)*.012,-.4+(sim.reducedMotion?0:Math.sin(now*.002)*.014+spellKick*.035),-2.25+spellKick*.14);wizardRig.rotation.z=sim.reducedMotion?0:Math.sin(now*.0013)*.008;focusCrystal.rotation.y=sim.reducedMotion?0:now*.0005;crystalMat.color.setHex(spellKick>.35?0xe3fff9:0x77fff0);
+  updateTransientVfx(visualDelta);syncVisuals(sim.clock.simulationTime);drawHud();renderer.setScissorTest(true);renderer.setViewport(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.setScissor(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.render(scene,camera);frameSamples.push(performance.now()-frameStart);if(frameSamples.length>600)frameSamples.shift();}
 requestAnimationFrame(animate);drawHud();

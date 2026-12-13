@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#090d1c" />
-  <title>AetherVFX — The Spell That Divides</title>
+  <title>AetherVFX — First-Person Wizard Simulator</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <main id="app">
-    <canvas id="arena" aria-label="Aether VFX spell arena. Pointer or touch selects and steers branches."></canvas>
+  <main id="app" class="first-person">
+    <canvas id="arena" tabindex="0" aria-label="AetherVFX first-person wizard simulator. Use WASD to move, mouse to look, Space to cast."></canvas>
+    <div id="reticle" class="reticle" aria-hidden="true"><i></i><b></b></div>
+    <button id="focusButton" class="focus-hint" type="button">ENTER THE FOCUS <span>CLICK TO TURN · WASD TO WALK</span></button>
     <header class="topbar">
       <div class="brand"><span class="sigil">✦</span><div><div class="eyebrow">AETHERVFX / LIVE PERFORMANCE</div><h1>THE SPELL THAT DIVIDES</h1></div></div>
       <div class="mode-switch" role="group" aria-label="Game mode"><button id="arcadeMode" class="mode active">ARCADE <span>02:00</span></button><button id="practiceMode" class="mode">PRACTICE <span>∞</span></button></div>
@@ -30,7 +32,7 @@
     <div class="center-message" id="centerMessage" aria-live="polite"></div>
     <section class="actions" aria-label="Spell actions">
       <button id="castButton" class="action cast" aria-label="Cast spell, Space"><span class="action-icon">✧</span><span>CAST</span><kbd>SPACE</kbd></button>
-      <button id="splitButton" class="action split" aria-label="Split selected branch"><span class="action-icon">⑂</span><span>SPLIT</span><kbd>S</kbd></button>
+      <button id="splitButton" class="action split" aria-label="Split selected branch"><span class="action-icon">⑂</span><span>SPLIT</span><kbd>F</kbd></button>
       <button id="mergeButton" class="action merge" aria-label="Merge selected branch with a nearby compatible branch"><span class="action-icon">⤳</span><span>MERGE</span><kbd>M</kbd></button>
       <button id="resetButton" class="action reset" aria-label="Reset performance"><span class="action-icon">↻</span><span>RESET</span><kbd>R</kbd></button>
     </section>
@@ -39,7 +41,7 @@
       <label class="audio-row"><input id="audioToggle" type="checkbox"> Audio</label><label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.28"></label>
       <button id="exportButton" class="utility">Export event JSON</button><label class="utility import">Replay JSON<input id="importFile" type="file" accept="application/json,.json"></label>
     </div></details>
-    <footer class="help"><span>SPACE CAST</span><i></i><span>Q / E SELECT</span><i></i><span>← → STEER</span><i></i><span>↑ ↓ THRUST</span><i></i><span>ESC PAUSE / CANCEL</span></footer>
+    <footer class="help"><span>WASD WALK</span><i></i><span>MOUSE LOOK</span><i></i><span>SPACE CAST</span><i></i><span>F SPLIT · M MERGE</span><i></i><span>ESC RELEASE / PAUSE</span></footer>
     <div class="perf">FRAME P95 <b id="perf">—</b></div>
     <div id="toast" class="toast" role="status"></div>
     <div class="progress-track"><div id="timeProgress"></div></div>

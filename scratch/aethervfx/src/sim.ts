@@ -9,7 +9,7 @@ export type Action = 'cast' | 'split' | 'merge' | 'aim' | 'turn' | 'boost' | 'ca
 export type ReplaySettingKey = keyof ReplaySettings;
 export interface Branch {
   id: number; energy: number; x: number; y: number; vx: number; vy: number;
-  age: number; alive: boolean; desiredAngle: number | null; parent?: number; speedTarget: number; trail: Array<[number, number]>;
+  age: number; alive: boolean; desiredAngle: number | null; assistDelay?: number; parent?: number; speedTarget: number; trail: Array<[number, number]>;
 }
 export interface Resonator {
   id: string; x: number; y: number; radius: number; required: number; phase: number; speed: number; orbit: number;
@@ -36,7 +36,10 @@ export function validatePerformanceRecording(value: unknown, expectedSeed: numbe
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
     const event = candidate as Partial<PerformanceEvent>;
     if (!Number.isInteger(event.tick) || event.tick! < 1 || event.tick! > maxTick || !actions.has(event.action as Action)) return false;
-    if (event.action === 'cast') continue;
+    if (event.action === 'cast') {
+      if ((event.x === undefined) !== (event.y === undefined) || [event.x, event.y, event.value].some(v => v !== undefined && !Number.isFinite(v))) return false;
+      continue;
+    }
     if (event.action === 'setting') {
       if (!['slowPractice', 'aimAssist', 'reducedMotion'].includes(String(event.setting)) || typeof event.enabled !== 'boolean') return false;
       continue;
@@ -161,7 +164,9 @@ export class SpellSimulation {
     return dt;
   }
 
-  cast(): boolean { return this.perform({ tick: this.tick + 1, action: 'cast' }); }
+  cast(origin?: { x: number; y: number; angle: number }): boolean {
+    return this.perform({ tick: this.tick + 1, action: 'cast', ...(origin ? { x: origin.x, y: origin.y, value: origin.angle } : {}) });
+  }
   split(): boolean {
     const b = this.selected;
     return b ? this.perform({ tick: this.tick + 1, action: 'split', branchId: b.id }) : false;
@@ -204,8 +209,11 @@ export class SpellSimulation {
     if (event.action === 'cast') {
       if (this.hasCast || this.activeCount >= MAX_BRANCHES) return false;
       this.hasCast = true;
-      const branch: Branch = { id: this.nextId++, energy: 100, x: -10.5, y: 0, vx: 5.4, vy: 0, speedTarget: 5.4, age: 0, alive: true, desiredAngle: null, trail: [[-10.5, 0]] };
-      this.branches.push(branch); this.selectedId = branch.id; return true;
+      const x = Number.isFinite(event.x) ? clamp(event.x!, -ARENA.width/2, ARENA.width/2) : -10.5;
+      const y = Number.isFinite(event.y) ? clamp(event.y!, -ARENA.height/2, ARENA.height/2) : 0;
+      const angle = Number.isFinite(event.value) ? event.value! : 0;
+      const branch: Branch = { id: this.nextId++, energy: 100, x, y, vx: Math.cos(angle) * 5.4, vy: Math.sin(angle) * 5.4, speedTarget: 5.4, age: 0, alive: true, desiredAngle: null, assistDelay: Number.isFinite(event.value) ? 0.7 : 0, trail: [[x, y]] };
+      this.branches.push(branch); this.selectedId = branch.id; this.onEffect?.(x, y, 0.95); return true;
     }
     if (event.action === 'setting') {
       if (!event.setting || typeof event.enabled !== 'boolean') return false;
@@ -220,10 +228,10 @@ export class SpellSimulation {
     this.selectedId = b.id;
     if (event.action === 'aim') {
       if (!Number.isFinite(event.x) || !Number.isFinite(event.y)) return false;
-      b.desiredAngle = Math.atan2(clamp(event.y!, -ARENA.height/2, ARENA.height/2) - b.y, clamp(event.x!, -ARENA.width/2, ARENA.width/2) - b.x); return true;
+      b.desiredAngle = Math.atan2(clamp(event.y!, -ARENA.height/2, ARENA.height/2) - b.y, clamp(event.x!, -ARENA.width/2, ARENA.width/2) - b.x); b.assistDelay = 0.35; return true;
     }
     if (event.action === 'turn') {
-      b.desiredAngle = (b.desiredAngle ?? Math.atan2(b.vy, b.vx)) + clamp(event.value ?? 0, -1, 1) * 0.23; return true;
+      b.desiredAngle = (b.desiredAngle ?? Math.atan2(b.vy, b.vx)) + clamp(event.value ?? 0, -1, 1) * 0.23; b.assistDelay = 0.35; return true;
     }
     if (event.action === 'boost') {
       const amount = clamp(event.value ?? 0, -1, 1) * 0.8;
@@ -243,7 +251,7 @@ export class SpellSimulation {
       for (const sign of [-1, 1]) {
         const id = this.nextId++;
         const angle = base + sign * 0.17;
-        this.branches.push({ id, parent: b.id, energy: childEnergy, x: b.x, y: b.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, speedTarget: b.speedTarget, age: b.age, alive: true, desiredAngle: b.desiredAngle, trail: [...b.trail] });
+        this.branches.push({ id, parent: b.id, energy: childEnergy, x: b.x, y: b.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, speedTarget: b.speedTarget, age: b.age, alive: true, desiredAngle: b.desiredAngle, assistDelay: b.assistDelay, trail: [...b.trail] });
       }
       b.energy = 0;
       this.selectedId = this.nextId - 2;
@@ -264,7 +272,7 @@ export class SpellSimulation {
       b.x = (b.x * b.energy + other.x * other.energy) / combined;
       b.y = (b.y * b.energy + other.y * other.energy) / combined;
       b.energy = combined - loss;
-      b.vx = vx; b.vy = vy; b.speedTarget = speedTarget; b.desiredAngle = null;
+      b.vx = vx; b.vy = vy; b.speedTarget = speedTarget; b.desiredAngle = null; b.assistDelay = Math.max(b.assistDelay ?? 0, other.assistDelay ?? 0);
       b.trail = [...b.trail.slice(-35), ...other.trail.slice(-35)];
       other.alive = false; other.energy = 0;
       const retiredIndex = this.branches.indexOf(other);
@@ -287,6 +295,7 @@ export class SpellSimulation {
   }
 
   private updateBranch(b: Branch, dt: number): void {
+    b.assistDelay = Math.max(0, (b.assistDelay ?? 0) - dt);
     if (b.desiredAngle !== null) {
       const angle = Math.atan2(b.vy, b.vx);
       const delta = clamp(angleDelta(angle, b.desiredAngle), -2.55 * dt, 2.55 * dt);
@@ -294,7 +303,7 @@ export class SpellSimulation {
       b.vx = Math.cos(angle + delta) * speed; b.vy = Math.sin(angle + delta) * speed;
       if (Math.abs(angleDelta(angle + delta, b.desiredAngle)) < 0.025) b.desiredAngle = null;
     }
-    if (this.aimAssist && b.desiredAngle === null) {
+    if (this.aimAssist && b.desiredAngle === null && (b.assistDelay ?? 0) <= 0) {
       const target = this.liveTargets.sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y))[0];
       if (target && target.required <= b.energy + 3) b.desiredAngle = Math.atan2(target.y - b.y, target.x - b.x);
     }
