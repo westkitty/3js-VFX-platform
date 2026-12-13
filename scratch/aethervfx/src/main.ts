@@ -129,12 +129,69 @@ const seamGeometry = new THREE.BufferGeometry(); seamGeometry.setAttribute('posi
 scene.add(new THREE.LineSegments(seamGeometry, new THREE.LineBasicMaterial({ color: 0x7382aa, transparent: true, opacity: 0.1 })));
 // A great gate behind the resonator field and a distant moon make the arena part of a larger place.
 const gate = new THREE.Group(); gate.position.set(0, 0, -52); scene.add(gate);
+// The gate is cut from a solid, beveled bulkhead. Its dark inner seal is gameplay state, not decoration.
+const bulkheadShape = new THREE.Shape(); bulkheadShape.absarc(0, 0, 15.3, 0, Math.PI * 2, false);
+const aperture = new THREE.Path(); aperture.absarc(0, 0, 9.35, 0, Math.PI * 2, true); bulkheadShape.holes.push(aperture);
+const bulkhead = new THREE.Mesh(new THREE.ExtrudeGeometry(bulkheadShape, { depth: 0.72, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 }), new THREE.MeshStandardMaterial({ color: 0x181e31, metalness: 0.62, roughness: 0.68, emissive: 0x080d1b, emissiveIntensity: 0.34 }));
+bulkhead.position.z = -0.92; gate.add(bulkhead);
 for (const [radius, tube, color] of [[9.45, 0.18, 0x647daf], [8.8, 0.045, 0x7be9df], [8.15, 0.035, 0xa68aff]] as const) {
   const hoop = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 128), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: tube > 0.1 ? 0.2 : 0.52, blending: THREE.AdditiveBlending, depthWrite: false }));
   gate.add(hoop);
 }
-const gateCenter = new THREE.Mesh(new THREE.CircleGeometry(7.9, 96), new THREE.MeshBasicMaterial({ color: 0x304b86, transparent: true, opacity: 0.07, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-gate.add(gateCenter);
+const gateSealMaterial = new THREE.MeshBasicMaterial({ color: 0x080b16, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: true });
+const gateSeal = new THREE.Mesh(new THREE.CircleGeometry(9.3, 128), gateSealMaterial); gateSeal.position.z = 0.2; gate.add(gateSeal);
+// Beyond the sealed aperture hangs a world large enough to dwarf the observatory's own gate.
+const farWorldCanvas = document.createElement('canvas'); farWorldCanvas.width = 768; farWorldCanvas.height = 384;
+const farWorldContext = farWorldCanvas.getContext('2d')!; farWorldContext.fillStyle = '#131b31'; farWorldContext.fillRect(0, 0, farWorldCanvas.width, farWorldCanvas.height);
+let textureSeed = 0x4a37d1; const textureRandom = () => { textureSeed = (textureSeed * 1664525 + 1013904223) >>> 0; return textureSeed / 0x100000000; };
+for (let i = 0; i < 24; i++) {
+  const x = textureRandom() * farWorldCanvas.width, y = textureRandom() * farWorldCanvas.height, radius = 16 + textureRandom() * 90;
+  const gradient = farWorldContext.createRadialGradient(x, y, 0, x, y, radius);
+  const tint = i % 5 === 0 ? '111, 143, 185' : i % 3 === 0 ? '111, 82, 150' : '51, 91, 137';
+  gradient.addColorStop(0, `rgba(${tint}, ${0.3 + textureRandom() * 0.22})`); gradient.addColorStop(1, 'rgba(4, 8, 19, 0)');
+  farWorldContext.fillStyle = gradient; farWorldContext.beginPath(); farWorldContext.ellipse(x, y, radius * 1.8, radius * (.48 + textureRandom() * .5), textureRandom() * Math.PI, 0, Math.PI * 2); farWorldContext.fill();
+}
+// Large irregular strata and a few bright fractures keep the hidden world legible at gameplay scale.
+for (let region = 0; region < 9; region++) {
+  const cx = 32 + textureRandom() * (farWorldCanvas.width - 64), cy = 28 + textureRandom() * (farWorldCanvas.height - 56);
+  const rx = 24 + textureRandom() * 62, ry = 12 + textureRandom() * 34, phase = textureRandom() * Math.PI * 2;
+  farWorldContext.beginPath();
+  for (let point = 0; point <= 18; point++) {
+    const angle = point / 18 * Math.PI * 2, wobble = 0.72 + textureRandom() * 0.48;
+    const px = cx + Math.cos(angle + phase) * rx * wobble, py = cy + Math.sin(angle + phase) * ry * wobble;
+    if (point === 0) farWorldContext.moveTo(px, py); else farWorldContext.lineTo(px, py);
+  }
+  farWorldContext.closePath(); farWorldContext.fillStyle = region % 3 === 0 ? 'rgba(107, 129, 172, 0.34)' : 'rgba(62, 91, 137, 0.38)'; farWorldContext.fill();
+  farWorldContext.strokeStyle = 'rgba(170, 191, 218, 0.38)'; farWorldContext.lineWidth = 1.6; farWorldContext.stroke();
+}
+for (let scar = 0; scar < 4; scar++) {
+  const startX = 56 + textureRandom() * 620, startY = 28 + textureRandom() * 320;
+  farWorldContext.beginPath(); farWorldContext.moveTo(startX, startY);
+  for (let segment = 0; segment < 5; segment++) {
+    const x = startX + (textureRandom() - 0.5) * 100, y = startY + (segment + 1) * (textureRandom() - 0.35) * 25;
+    farWorldContext.quadraticCurveTo(startX + (textureRandom() - 0.5) * 110, startY + segment * 16, x, y);
+  }
+  farWorldContext.strokeStyle = 'rgba(208, 178, 160, 0.42)'; farWorldContext.lineWidth = 2.3; farWorldContext.stroke();
+}
+for (let y = 10; y < farWorldCanvas.height; y += 9) {
+  farWorldContext.beginPath();
+  for (let x = 0; x <= farWorldCanvas.width; x += 8) {
+    const wave = Math.sin(x * .012 + y * .027) * 6 + Math.sin(x * .031 - y * .016) * 3;
+    if (x === 0) farWorldContext.moveTo(x, y + wave); else farWorldContext.lineTo(x, y + wave);
+  }
+  farWorldContext.strokeStyle = y % 5 === 0 ? 'rgba(150, 190, 220, 0.25)' : 'rgba(130, 122, 188, 0.18)'; farWorldContext.lineWidth = y % 4 === 0 ? 1.6 : 0.9; farWorldContext.stroke();
+}
+for (let i = 0; i < 620; i++) {
+  const x = textureRandom() * farWorldCanvas.width, y = textureRandom() * farWorldCanvas.height, alpha = .1 + textureRandom() * .18;
+  farWorldContext.fillStyle = `rgba(${i % 4 === 0 ? '183, 164, 207' : '148, 179, 208'}, ${alpha})`; farWorldContext.fillRect(x, y, .7 + textureRandom() * 1.8, .7 + textureRandom() * 1.8);
+}
+const farWorldTexture = new THREE.CanvasTexture(farWorldCanvas); farWorldTexture.colorSpace = THREE.SRGBColorSpace;
+const farWorld = new THREE.Mesh(new THREE.SphereGeometry(32, 64, 48), new THREE.MeshStandardMaterial({ color: 0xf4f5ff, map: farWorldTexture, metalness: 0.08, roughness: 0.94, emissive: 0x354968, emissiveIntensity: 0.58 }));
+farWorld.position.set(0, 1.2, -120); scene.add(farWorld);
+const farAtmosphere = new THREE.Mesh(new THREE.SphereGeometry(33.2, 40, 28), new THREE.MeshBasicMaterial({ color: 0x6079b8, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false }));
+farAtmosphere.position.copy(farWorld.position); scene.add(farAtmosphere);
+const farOrbit = new THREE.Mesh(new THREE.TorusGeometry(37, 0.085, 7, 144), new THREE.MeshBasicMaterial({ color: 0x809acb, transparent: true, opacity: 0.46, depthWrite: false }));
+farOrbit.position.copy(farWorld.position); farOrbit.rotation.set(0.64, -0.18, 0.24); scene.add(farOrbit);
 const moonMaterial = new THREE.MeshStandardMaterial({ color: 0x56659d, metalness: 0.18, roughness: 0.9, emissive: 0x273666, emissiveIntensity: 0.42 });
 const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(5.3, 5), moonMaterial); moon.position.set(-18, 16, -105); scene.add(moon);
 const moonAura = new THREE.Mesh(new THREE.SphereGeometry(5.75, 32, 20), new THREE.MeshBasicMaterial({ color: 0x586dc3, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false })); moonAura.position.copy(moon.position); scene.add(moonAura);
@@ -150,6 +207,18 @@ for (const side of [-1, 1]) {
 interface TargetVisual { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.Mesh; telegraph: THREE.Line; telegraphPosition: THREE.BufferAttribute; telegraphDistance: THREE.BufferAttribute; label: THREE.Sprite; material: THREE.MeshBasicMaterial }
 const targetVisuals = new Map<string, TargetVisual>();
 const targetPalette: Record<string, number> = { Cinder: 0xff7b73, Tide: 0x62d9ff, Gale: 0xc18bff, Aether: 0x7dffe1 };
+interface GateLock { ringMaterial: THREE.MeshBasicMaterial; coreMaterial: THREE.MeshBasicMaterial }
+const gateLocks = new Map<string, GateLock>();
+sim.targets.forEach((target, index) => {
+  const angle = Math.PI / 2 - index * Math.PI / 2; const color = targetPalette[target.id];
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x626b83, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 7, 36), ringMaterial);
+  ring.position.set(Math.cos(angle) * 8.95, Math.sin(angle) * 8.95, 0.28); gate.add(ring);
+  const coreMaterial = new THREE.MeshBasicMaterial({ color: 0x78839a, transparent: true, opacity: 0.2, depthWrite: false });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), coreMaterial);
+  core.position.set(ring.position.x, ring.position.y, 0.3); gate.add(core);
+  gateLocks.set(target.id, { ringMaterial, coreMaterial });
+});
 const makeLabel = (text: string, color: string) => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const ctx = c.getContext('2d')!;
   ctx.font = '600 22px monospace'; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text,128,39);
@@ -216,10 +285,28 @@ function drawHud(force=false){
   for(const b of live){const el=branchList.querySelector<HTMLButtonElement>(`[data-id="${b.id}"]`);if(!el)continue;el.classList.toggle('selected',b.id===sim.selectedId);el.querySelector('.branch-name')!.textContent=`${b.id===sim.selectedId?'SELECTED':'BRANCH'} ${b.id}`;if(el.dataset.energyDisplay!==String(Math.round(b.energy))){el.dataset.energyDisplay=String(Math.round(b.energy));el.setAttribute('aria-label',`Select branch ${b.id}, ${Math.floor(b.energy)} energy`);el.querySelector<HTMLElement>('.energy-fill')!.style.width=`${Math.max(0,b.energy)}%`;el.querySelector<HTMLElement>('.energy-number')!.textContent=`${b.energy.toFixed(0)}E`;}}
   perfEl.textContent=frameSamples.length?`${SpellSimulation.percentile(frameSamples,.95).toFixed(1)} ms`:'—';
   if(sim.finished){$('app').classList.add('finished');center.textContent=`TIME · ${sim.score.toLocaleString()} POINTS · ${sim.activations.length} ACTIVATIONS`;}
-  else if(sim.hasCast&&sim.activeCount===0)center.textContent=sim.liveTargets.length===0?'ALL FOUR RESONATORS ANSWERED':'CAST SPENT · R TO RESET';
+  else if(sim.hasCast&&sim.activeCount===0)center.textContent=sim.liveTargets.length===0?'ALL FOUR ANSWERED · GATE OPEN':'CAST SPENT · R TO RESET';
+}
+
+let lastGateCharge = -1;
+function syncGateToResonators(){
+  const charged = sim.targets.reduce((count, target) => count + Number(target.activated), 0);
+  if (charged === lastGateCharge) return;
+  lastGateCharge = charged;
+  gateSeal.visible = charged < sim.targets.length;
+  gateSeal.scale.setScalar(Math.max(0.035, 1 - charged * 0.24));
+  gateSealMaterial.opacity = 0.96 * (1 - charged / sim.targets.length);
+  for (const target of sim.targets) {
+    const lock = gateLocks.get(target.id)!; const color = targetPalette[target.id];
+    lock.ringMaterial.color.setHex(target.activated ? color : 0x626b83);
+    lock.ringMaterial.opacity = target.activated ? 0.86 : 0.32;
+    lock.coreMaterial.color.setHex(target.activated ? color : 0x78839a);
+    lock.coreMaterial.opacity = target.activated ? 0.92 : 0.2;
+  }
 }
 
 function syncVisuals(time:number){
+  syncGateToResonators();
   for(const t of sim.targets){const v=targetVisuals.get(t.id)!;const answered=t.activated;v.group.position.set(t.activationX??t.x,t.activationY??t.y,0);v.group.visible=true;v.core.scale.setScalar(answered||sim.reducedMotion?1:.8+Math.sin(time*3+t.phase)*.1);v.ring.rotation.z=answered||sim.reducedMotion?0:time*.22;v.material.color.setHex(answered?0xaab8d7:targetPalette[t.id]);v.material.opacity=answered?.16:.4;v.ringMaterial.color.setHex(answered?0x8e9ab4:targetPalette[t.id]);v.ringMaterial.opacity=answered?.38:.72;(v.halo.material as THREE.MeshBasicMaterial).opacity=answered?.025:sim.reducedMotion ? 0.08 : 0.08 + 0.04 * Math.sin(time*2+t.phase);
     const vx=-Math.sin(time*t.speed+t.phase)*t.orbit*t.speed;const vy=Math.cos(time*t.speed*1.27+t.phase)*t.orbit*1.14*t.speed*1.27;const positions=v.telegraphPosition.array as Float32Array;positions[0]=t.x;positions[1]=t.y;positions[2]=-.08;positions[3]=t.x+vx*.65;positions[4]=t.y+vy*.65;positions[5]=-.08;v.telegraphPosition.needsUpdate=true;(v.telegraphDistance.array as Float32Array)[1]=Math.hypot(vx,vy)*.65;v.telegraphDistance.needsUpdate=true;v.telegraph.visible=!t.activated;
   }
