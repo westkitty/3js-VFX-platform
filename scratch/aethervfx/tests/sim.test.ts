@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SpellSimulation } from '../src/sim';
+import { FIXED_DT, SpellSimulation, validatePerformanceRecording } from '../src/sim';
 
 const close = (a: number, b: number, eps = 1e-7) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -75,6 +75,10 @@ test('valid impact scores only after the segment intersects the resonator', () =
   assert.equal(target.activated,true);
   assert.equal(sim.activations.length,1);
   assert.ok(sim.score>0);
+  const scar=[target.x,target.y];
+  for(let i=0;i<12;i++)sim.step();
+  close(target.x,scar[0]);close(target.y,scar[1]);
+  assert.equal(target.activationX,scar[0]);assert.equal(target.activationY,scar[1]);
   close(sim.remainingEnergy+sim.spentEnergy,100);
 });
 
@@ -136,6 +140,33 @@ test('editable performance event JSON completes a successful normal-input run an
   assert.equal(sim.remainingEnergy,0);
   close(sim.efficiency,94);
   assert.equal(sim.events.length,sequence.events.length);
+});
+
+test('retired branch records are reclaimed across repeated split/merge operations', () => {
+  const sim=new SpellSimulation();sim.cast();sim.step();
+  let cycles=0;
+  while(sim.selected&&sim.selected.energy>=10){
+    assert.equal(sim.split(),true);
+    for(const branch of sim.branches){branch.x=0;branch.y=0;branch.vx=4;branch.vy=0;}
+    assert.equal(sim.merge(),true);
+    cycles++;
+    assert.equal(sim.branches.length,sim.activeCount);
+    assert.ok(sim.branches.length<=2,'only current projectiles remain resident');
+  }
+  assert.ok(cycles>=5,'the sequence sustains repeated authored operations');
+  close(sim.remainingEnergy+sim.spentEnergy,100);
+});
+
+test('replay validation rejects malformed actions and unreachable arcade timestamps', () => {
+  const valid={format:'aethervfx-performance-v1',seed:18472,mode:'arcade',fixedStep:FIXED_DT,settings:{slowPractice:false,aimAssist:false,reducedMotion:false},events:[{tick:1,action:'cast'}]};
+  assert.equal(validatePerformanceRecording(valid,18472),true);
+  assert.equal(validatePerformanceRecording({...valid,events:[{tick:1,action:'aim',x:0,y:0}]},18472),false);
+  assert.equal(validatePerformanceRecording({...valid,events:[{tick:7201,action:'cast'}]},18472),false);
+  assert.equal(validatePerformanceRecording({...valid,mode:'practice',events:[{tick:100000,action:'cast'}]},18472),true);
+  assert.equal(validatePerformanceRecording({...valid,seed:18473},18472),false);
+  assert.equal(validatePerformanceRecording({...valid,settings:{aimAssist:'yes'}},18472),false);
+  assert.equal(validatePerformanceRecording({...valid,settings:{slowPractice:false,aimAssist:false}},18472),false);
+  assert.equal(validatePerformanceRecording(null,18472),false);
 });
 
 test('practice and paused clock behavior are deterministic and independent of wall time', () => {

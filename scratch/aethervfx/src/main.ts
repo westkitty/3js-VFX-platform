@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIXED_DT, MAX_BRANCHES, SpellSimulation, type Branch, type PerformanceEvent } from './sim';
+import { FIXED_DT, MAX_BRANCHES, SpellSimulation, validatePerformanceRecording, type Branch, type PerformanceEvent } from './sim';
 
 const sim = new SpellSimulation(18472);
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!;
@@ -32,7 +32,7 @@ for (const x of runePositions) {
   (scene.children[scene.children.length - 1] as THREE.Line).computeLineDistances();
 }
 
-interface TargetVisual { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh; halo: THREE.Mesh; telegraph: THREE.Line; telegraphPosition: THREE.BufferAttribute; telegraphDistance: THREE.BufferAttribute; label: THREE.Sprite; material: THREE.MeshBasicMaterial }
+interface TargetVisual { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.Mesh; telegraph: THREE.Line; telegraphPosition: THREE.BufferAttribute; telegraphDistance: THREE.BufferAttribute; label: THREE.Sprite; material: THREE.MeshBasicMaterial }
 const targetVisuals = new Map<string, TargetVisual>();
 const targetPalette: Record<string, number> = { Cinder: 0xff7b73, Tide: 0x62d9ff, Gale: 0xc18bff, Aether: 0x7dffe1 };
 const makeLabel = (text: string, color: string) => {
@@ -44,7 +44,7 @@ for (const t of sim.targets) {
   const color = targetPalette[t.id]; const group = new THREE.Group(); scene.add(group);
   const haloMat = new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.1, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false });
   const halo = new THREE.Mesh(circle(t.radius * 1.8), haloMat); halo.position.z=-.01; group.add(halo);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(t.radius*.77,t.radius,64), new THREE.MeshBasicMaterial({color,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false})); group.add(ring);
+  const ringMaterial = new THREE.MeshBasicMaterial({color,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false}); const ring = new THREE.Mesh(new THREE.RingGeometry(t.radius*.77,t.radius,64), ringMaterial); group.add(ring);
   const coreMat = new THREE.MeshBasicMaterial({color,transparent:true,opacity:.4,depthWrite:false}); const core = new THREE.Mesh(circle(t.radius*.45),coreMat); core.position.z=.02; group.add(core);
   const telegraphGeom = new THREE.BufferGeometry();
   const telegraphPosition = new THREE.BufferAttribute(new Float32Array(6),3).setUsage(THREE.DynamicDrawUsage);
@@ -52,7 +52,7 @@ for (const t of sim.targets) {
   telegraphGeom.setAttribute('position',telegraphPosition);telegraphGeom.setAttribute('lineDistance',telegraphDistance);
   const telegraph = new THREE.Line(telegraphGeom,new THREE.LineDashedMaterial({color,transparent:true,opacity:.48,dashSize:.12,gapSize:.1})); scene.add(telegraph);
   const label=makeLabel(`${t.id.toUpperCase()} · ${t.required}E`, new THREE.Color(color).getStyle()); label.position.set(0,-t.radius-0.5,.1); group.add(label);
-  targetVisuals.set(t.id,{group,core,ring,halo,telegraph,telegraphPosition,telegraphDistance,label,material:coreMat});
+  targetVisuals.set(t.id,{group,core,ring,ringMaterial,halo,telegraph,telegraphPosition,telegraphDistance,label,material:coreMat});
 }
 
 interface TrailVisual { line: THREE.Line; attr: THREE.BufferAttribute; head: THREE.Mesh; aura: THREE.Mesh; selection: THREE.Mesh; label: THREE.Sprite; material: THREE.LineBasicMaterial }
@@ -103,7 +103,7 @@ function drawHud(force=false){
 }
 
 function syncVisuals(time:number){
-  for(const t of sim.targets){const v=targetVisuals.get(t.id)!;v.group.position.set(t.x,t.y,0);v.group.visible=!t.activated;v.core.scale.setScalar(sim.reducedMotion?1:.8+Math.sin(time*3+t.phase)*.1);v.ring.rotation.z=sim.reducedMotion?0:time*.22*(t.speed>0?1:-1);(v.halo.material as THREE.MeshBasicMaterial).opacity=t.activated?0:sim.reducedMotion ? 0.08 : 0.08 + 0.04 * Math.sin(time*2+t.phase);
+  for(const t of sim.targets){const v=targetVisuals.get(t.id)!;const answered=t.activated;v.group.position.set(t.activationX??t.x,t.activationY??t.y,0);v.group.visible=true;v.core.scale.setScalar(answered||sim.reducedMotion?1:.8+Math.sin(time*3+t.phase)*.1);v.ring.rotation.z=answered||sim.reducedMotion?0:time*.22;v.material.color.setHex(answered?0xaab8d7:targetPalette[t.id]);v.material.opacity=answered?.16:.4;v.ringMaterial.color.setHex(answered?0x8e9ab4:targetPalette[t.id]);v.ringMaterial.opacity=answered?.38:.72;(v.halo.material as THREE.MeshBasicMaterial).opacity=answered?.025:sim.reducedMotion ? 0.08 : 0.08 + 0.04 * Math.sin(time*2+t.phase);
     const vx=-Math.sin(time*t.speed+t.phase)*t.orbit*t.speed;const vy=Math.cos(time*t.speed*1.27+t.phase)*t.orbit*1.14*t.speed*1.27;const positions=v.telegraphPosition.array as Float32Array;positions[0]=t.x;positions[1]=t.y;positions[2]=-.08;positions[3]=t.x+vx*.65;positions[4]=t.y+vy*.65;positions[5]=-.08;v.telegraphPosition.needsUpdate=true;(v.telegraphDistance.array as Float32Array)[1]=Math.hypot(vx,vy)*.65;v.telegraphDistance.needsUpdate=true;v.telegraph.visible=!t.activated;
   }
   const live=sim.branches.filter(b=>b.alive);
@@ -128,9 +128,20 @@ $('pauseButton').addEventListener('click',togglePause);
 $('slowToggle').addEventListener('change',e=>sim.setSetting('slowPractice',(e.target as HTMLInputElement).checked));$('assistToggle').addEventListener('change',e=>sim.setSetting('aimAssist',(e.target as HTMLInputElement).checked));$('motionToggle').addEventListener('change',e=>sim.setSetting('reducedMotion',(e.target as HTMLInputElement).checked));
 const setAudio=(enabled:boolean)=>{aimSound=enabled;($('audioToggle') as HTMLInputElement).checked=enabled;$('soundToggle').innerHTML=enabled?'♫ <span>ON</span>':'♫ <span>OFF</span>';};$('soundToggle').addEventListener('click',()=>setAudio(!aimSound));$('audioToggle').addEventListener('change',e=>setAudio((e.target as HTMLInputElement).checked));$('volume').addEventListener('input',e=>{if(audioGain)audioGain.gain.value=Number((e.target as HTMLInputElement).value)*.08;});
 function cycleSelection(direction:number){const live=sim.branches.filter(b=>b.alive);if(!live.length)return;let i=live.findIndex(b=>b.id===sim.selectedId);i=(i+direction+live.length)%live.length;sim.selectedId=live[i].id;drawHud(true);}
-window.addEventListener('keydown',e=>{if((e.target as HTMLElement).matches('input,textarea,select'))return;if(e.code==='Space'){e.preventDefault();cast();}else if(e.key.toLowerCase()==='q')cycleSelection(-1);else if(e.key.toLowerCase()==='e')cycleSelection(1);else if(e.key.toLowerCase()==='s')split();else if(e.key.toLowerCase()==='m')merge();else if(e.key.toLowerCase()==='r'){sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';drawHud();}else if(e.key==='Escape'){if(sim.paused)togglePause();else if(pointerDown||(sim.selected&&sim.selected.desiredAngle!==null)){pointerDown=false;sim.cancel();notify('Aim cancelled');}else togglePause();}else if(e.key==='ArrowLeft'){e.preventDefault();sim.turn(-1);}else if(e.key==='ArrowRight'){e.preventDefault();sim.turn(1);}else if(e.key==='ArrowUp'){e.preventDefault();sim.boost(1);}else if(e.key==='ArrowDown'){e.preventDefault();sim.boost(-1);}});
-$('exportButton').addEventListener('click',()=>{const data=JSON.stringify(sim.exportEvents(),null,2);const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`aethervfx-performance-${sim.seed}-${Date.now()}.json`;a.click();URL.revokeObjectURL(url);notify('Performance event JSON exported');});
-$('importFile').addEventListener('change',async e=>{const file=(e.target as HTMLInputElement).files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());const allowed=new Set(['cast','split','merge','aim','turn','boost','cancel','setting']);const rawSettings=data.settings??{};if(data.format!=='aethervfx-performance-v1'||!Array.isArray(data.events)||data.events.length>20000||data.seed!==sim.seed||data.fixedStep!==FIXED_DT||!['arcade','practice'].includes(data.mode)||!rawSettings||typeof rawSettings!=='object'||Array.isArray(rawSettings)||![rawSettings.slowPractice,rawSettings.aimAssist,rawSettings.reducedMotion].every(v=>v===undefined||typeof v==='boolean'))throw new Error('Unsupported event format');const settings={slowPractice:rawSettings.slowPractice??false,aimAssist:rawSettings.aimAssist??false,reducedMotion:rawSettings.reducedMotion??false};for(const ev of data.events){if(!Number.isInteger(ev.tick)||ev.tick<1||ev.tick>100000||!allowed.has(ev.action)||('branchId'in ev&&!Number.isInteger(ev.branchId))||(['x','y','value'].some(k=>k in ev&&!Number.isFinite(ev[k])))||(ev.action==='setting'&&(!['slowPractice','aimAssist','reducedMotion'].includes(ev.setting)||typeof ev.enabled!=='boolean')))throw new Error('Invalid event');}sim.loadReplay(data.events as PerformanceEvent[],settings,data.mode);$('arcadeMode').classList.toggle('active',data.mode==='arcade');$('practiceMode').classList.toggle('active',data.mode==='practice');($('slowToggle') as HTMLInputElement).checked=sim.slowPractice;($('assistToggle') as HTMLInputElement).checked=sim.aimAssist;($('motionToggle') as HTMLInputElement).checked=sim.reducedMotion;$('app').classList.remove('paused','finished');center.textContent='REPLAY · INPUT EVENTS';notify('Deterministic event replay started');drawHud(true);}catch{notify('Could not read AetherVFX event JSON');}});
+window.addEventListener('keydown',e=>{const target=e.target as HTMLElement;if(target.matches('input,textarea,select,[contenteditable="true"]')||(target.matches('button,summary')&&(e.code==='Space'||e.code==='Enter')))return;if(e.code==='Space'){ e.preventDefault();cast();}else if(e.key.toLowerCase()==='q')cycleSelection(-1);else if(e.key.toLowerCase()==='e')cycleSelection(1);else if(e.key.toLowerCase()==='s')split();else if(e.key.toLowerCase()==='m')merge();else if(e.key.toLowerCase()==='r'){sim.reset(sim.mode);$('app').classList.remove('paused','finished');center.textContent='';drawHud();}else if(e.key==='Escape'){if(sim.paused)togglePause();else if(pointerDown||(sim.selected&&sim.selected.desiredAngle!==null)){pointerDown=false;sim.cancel();notify('Aim cancelled');}else togglePause();}else if(e.key==='ArrowLeft'){e.preventDefault();sim.turn(-1);}else if(e.key==='ArrowRight'){e.preventDefault();sim.turn(1);}else if(e.key==='ArrowUp'){e.preventDefault();sim.boost(1);}else if(e.key==='ArrowDown'){e.preventDefault();sim.boost(-1);}});
+$('exportButton').addEventListener('click',()=>{const data=JSON.stringify(sim.exportEvents(),null,2);const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`aethervfx-performance-${sim.seed}-${Date.now()}.json`;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Performance event JSON exported');});
+$('importFile').addEventListener('change',async e=>{
+  const input=e.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;
+  try{
+    if(file.size>8_000_000)throw new Error('Event recording exceeds 8 MB');
+    const data:unknown=JSON.parse(await file.text());
+    if(!validatePerformanceRecording(data,sim.seed))throw new Error('Invalid or incompatible event recording');
+    const recording=data;sim.loadReplay(recording.events,recording.settings,recording.mode);
+    $('arcadeMode').classList.toggle('active',recording.mode==='arcade');$('practiceMode').classList.toggle('active',recording.mode==='practice');
+    ($('slowToggle') as HTMLInputElement).checked=sim.slowPractice;($('assistToggle') as HTMLInputElement).checked=sim.aimAssist;($('motionToggle') as HTMLInputElement).checked=sim.reducedMotion;
+    $('app').classList.remove('paused','finished');center.textContent='REPLAY · INPUT EVENTS';notify('Deterministic event replay started');drawHud(true);
+  }catch{notify('Could not read AetherVFX event JSON');}finally{input.value='';}
+});
 
 let lastFrame=performance.now(),accumulator=0;function animate(now:number){const frameStart=performance.now();requestAnimationFrame(animate);const wallDelta=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;let visualDelta=0;if(!sim.paused&&!sim.finished){accumulator+=wallDelta;let steps=0;while(accumulator>=FIXED_DT&&steps<8){visualDelta+=sim.step();accumulator-=FIXED_DT;steps++;}if(steps===8)accumulator=0;}updateTransientVfx(visualDelta);syncVisuals(sim.clock.simulationTime);drawHud();renderer.setScissorTest(true);renderer.setViewport(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.setScissor(viewport.left,viewport.bottom,viewport.width,viewport.height);renderer.render(scene,camera);frameSamples.push(performance.now()-frameStart);if(frameSamples.length>600)frameSamples.shift();}
 requestAnimationFrame(animate);drawHud();

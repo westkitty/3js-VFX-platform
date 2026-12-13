@@ -20,7 +20,7 @@ npx vite scratch/aethervfx --config scratch/aethervfx/vite.config.ts --host 0.0.
 - **S / M:** split / merge. **R:** reset. **Escape:** cancel an active pointer aim, otherwise pause/resume.
 - **Arcade:** 120-second timed score run. **Practice:** unrestricted time. Targets drift on deterministic paths and require 18, 20, 24, or 32 energy.
 
-Run score combines successful activations and collision precision; the efficiency metric is the fraction of energy spent on valid activations rather than operation / miss / expiry losses. A failed low-energy collision breaks the chain. Branch energy is debited when it expires or leaves the arena. A target activates only if the simulated branch segment intersects its moving radius with sufficient energy.
+Run score combines successful activations and collision precision; the efficiency metric is the fraction of energy spent on valid activations rather than operation / miss / expiry losses. An answered resonator stops drifting at its impact position and dims into a persistent scar, leaving the arena as a spatial record instead of erasing the event. A failed low-energy collision breaks the chain. Branch energy is debited when it expires or leaves the arena. A target activates only if the simulated branch segment intersects its moving radius with sufficient energy.
 
 ## Accessibility and VFX
 
@@ -30,7 +30,7 @@ The display's **FRAME P95** is an in-browser rolling p95 of main-thread frame wo
 
 ## Event JSON
 
-`events/successful-run.json` is an editable and replayable `aethervfx-performance-v1` performance. It contains the deterministic seed, fixed timestep, starting accessibility settings, timestamped gameplay and setting-change inputs, resulting activation ticks, and score. Use **Export event JSON** to save a run, or **Replay JSON** to replay a validated sequence in the arena. Imports are bounded to 20,000 events and 100,000 ticks. Event operations target branch IDs; event sequences can be edited without embedding a success routine in the simulator.
+`events/successful-run.json` is an editable and replayable `aethervfx-performance-v1` performance. It contains the deterministic seed, fixed timestep, starting accessibility settings, timestamped gameplay and setting-change inputs, resulting activation ticks, and score. Use **Export event JSON** to save a run, or **Replay JSON** to replay a validated sequence in the arena. Event operations target branch IDs; event sequences can be edited without embedding a success routine in the simulator. Imports require all accessibility settings, cap files at 8 MB and event count at 20,000, and enforce a mode-specific horizon (7,200 ticks in arcade; 100,000 in practice), so an accepted replay can always reach its final event.
 
 ## Verification
 

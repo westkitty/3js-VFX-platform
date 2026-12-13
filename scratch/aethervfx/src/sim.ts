@@ -13,7 +13,7 @@ export interface Branch {
 }
 export interface Resonator {
   id: string; x: number; y: number; radius: number; required: number; phase: number; speed: number; orbit: number;
-  activated: boolean; activationTick?: number;
+  activated: boolean; activationTick?: number; activationX?: number; activationY?: number;
 }
 export interface PerfSample { tick: number; updateMs: number }
 export interface PerformanceEvent {
@@ -21,6 +21,35 @@ export interface PerformanceEvent {
 }
 export interface Activation { tick: number; targetId: string; branchId: number; energy: number; precision: number }
 export interface ReplaySettings { slowPractice: boolean; aimAssist: boolean; reducedMotion: boolean }
+export interface PerformanceRecording { format: 'aethervfx-performance-v1'; seed: number; mode: Mode; fixedStep: number; settings: ReplaySettings; events: PerformanceEvent[]; activations?: Activation[]; score?: number }
+
+export function validatePerformanceRecording(value: unknown, expectedSeed: number): value is PerformanceRecording {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const data = value as Partial<PerformanceRecording>;
+  if (data.format !== 'aethervfx-performance-v1' || data.seed !== expectedSeed || data.fixedStep !== FIXED_DT || (data.mode !== 'arcade' && data.mode !== 'practice')) return false;
+  if (!Array.isArray(data.events) || data.events.length > 20000) return false;
+  const settings = data.settings;
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || typeof settings.slowPractice !== 'boolean' || typeof settings.aimAssist !== 'boolean' || typeof settings.reducedMotion !== 'boolean') return false;
+  const maxTick = data.mode === 'arcade' ? 120 * 60 : 100000;
+  const actions = new Set<Action>(['cast', 'split', 'merge', 'aim', 'turn', 'boost', 'cancel', 'setting']);
+  for (const candidate of data.events as unknown[]) {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
+    const event = candidate as Partial<PerformanceEvent>;
+    if (!Number.isInteger(event.tick) || event.tick! < 1 || event.tick! > maxTick || !actions.has(event.action as Action)) return false;
+    if (event.action === 'cast') continue;
+    if (event.action === 'setting') {
+      if (!['slowPractice', 'aimAssist', 'reducedMotion'].includes(String(event.setting)) || typeof event.enabled !== 'boolean') return false;
+      continue;
+    }
+    if (!Number.isInteger(event.branchId) || event.branchId! < 1) return false;
+    if (event.action === 'aim') {
+      if (!Number.isFinite(event.x) || !Number.isFinite(event.y)) return false;
+    } else if (event.action === 'turn' || event.action === 'boost') {
+      if (!Number.isFinite(event.value)) return false;
+    }
+  }
+  return true;
+}
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const angleDelta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -122,6 +151,10 @@ export class SpellSimulation {
     if (this.mode === 'arcade') this.remaining = Math.max(0, 120 - this.elapsed);
     this.updateTargets();
     for (const branch of this.branches) if (branch.alive) this.updateBranch(branch, dt);
+    // Bound simulation work by live projectiles instead of accumulating lifetime split history.
+    let write = 0;
+    for (const branch of this.branches) if (branch.alive) this.branches[write++] = branch;
+    this.branches.length = write;
     if (this.mode === 'arcade' && this.remaining <= 0) this.finished = true;
     this.perfSamples.push({ tick: this.tick, updateMs: performance.now() - started });
     if (this.perfSamples.length > 600) this.perfSamples.shift();
@@ -205,6 +238,8 @@ export class SpellSimulation {
       const base = b.desiredAngle ?? Math.atan2(b.vy, b.vx);
       const speed = clamp(Math.hypot(b.vx, b.vy), 3.2, 7.4);
       b.alive = false;
+      const retiredIndex = this.branches.indexOf(b);
+      if (retiredIndex >= 0) this.branches.splice(retiredIndex, 1);
       for (const sign of [-1, 1]) {
         const id = this.nextId++;
         const angle = base + sign * 0.17;
@@ -232,6 +267,8 @@ export class SpellSimulation {
       b.vx = vx; b.vy = vy; b.speedTarget = speedTarget; b.desiredAngle = null;
       b.trail = [...b.trail.slice(-35), ...other.trail.slice(-35)];
       other.alive = false; other.energy = 0;
+      const retiredIndex = this.branches.indexOf(other);
+      if (retiredIndex >= 0) this.branches.splice(retiredIndex, 1);
       this.spentEnergy += loss;
       this.onEffect?.(b.x, b.y, 0.9);
       return true;
@@ -242,6 +279,8 @@ export class SpellSimulation {
   private updateTargets(): void {
     const t = this.elapsed;
     for (const target of this.targets) {
+      // An answered resonator leaves a stationary scar at the exact point of contact.
+      if (target.activated) continue;
       target.x = Math.cos(t * target.speed + target.phase) * target.orbit + (target.id === 'Cinder' ? -1.8 : target.id === 'Gale' ? 6.6 : target.id === 'Aether' ? 1.4 : 3.1);
       target.y = Math.sin(t * target.speed * 1.27 + target.phase) * target.orbit * 1.14 + (target.id === 'Cinder' ? 2.1 : target.id === 'Gale' ? 2.2 : target.id === 'Aether' ? 5 : -2.4);
     }
@@ -274,7 +313,7 @@ export class SpellSimulation {
       const d = distanceToSegment(target.x, target.y, ax, ay, b.x, b.y);
       if (d <= target.radius + 0.22) {
         if (b.energy >= target.required) {
-          target.activated = true; target.activationTick = this.tick;
+          target.activated = true; target.activationTick = this.tick; target.activationX = target.x; target.activationY = target.y;
           const precision = clamp(1 - d / (target.radius + 0.22), 0, 1);
           this.activations.push({ tick: this.tick, targetId: target.id, branchId: b.id, energy: b.energy, precision });
           this.score += 100 + Math.round(precision * 100) + Math.round(b.energy * 0.8);
