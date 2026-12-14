@@ -8,6 +8,10 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     trace: 'on-first-retry',
+    launchOptions: process.env.AETHERVFX_CHROMIUM_EXECUTABLE ? {
+      executablePath: process.env.AETHERVFX_CHROMIUM_EXECUTABLE,
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    } : {},
     viewport: { width: 1920, height: 1080 },
     deviceScaleFactor: 1,
   },

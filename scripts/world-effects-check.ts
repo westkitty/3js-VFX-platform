@@ -41,9 +41,9 @@ THREE.Material.prototype.dispose = function() {
   return origMatDispose.apply(this);
 };
 
-// Create 70 marks (more than the 64 budget cap)
+// Create non-overlapping marks to isolate the 64-world budget from the separate layer cap.
 for (let i = 0; i < 70; i++) {
-  bridge.apply(markDef, new THREE.Vector3(i, 0, 0), 1000 + i, `owner_A`);
+  bridge.apply(markDef, new THREE.Vector3(i * 12, 0, 0), 1000 + i, `owner_A`);
 }
 
 assert.equal(anyTerrain.activeRegions.length, 64, 'Budget should strictly cap at 64');

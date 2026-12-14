@@ -131,7 +131,7 @@ export default function App() {
     const sequenceRuntime = new SequenceRuntime(sequenceEmitter);
     sequenceRuntimeRef.current = sequenceRuntime;
 
-    const isTestMode = search.get('testMode') === '1' || search.get('surfaceAutoTest') === '1' || search.get('perfTest') === '1';
+    const isTestMode = import.meta.env.DEV && (search.get('testMode') === '1' || search.get('surfaceAutoTest') === '1' || search.get('perfTest') === '1');
 
     if (isTestMode) {
       let activeRequestedMode = 'vfx_lab';

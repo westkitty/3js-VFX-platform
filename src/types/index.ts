@@ -59,6 +59,7 @@ export interface AbilityDefinition {
     minRange?: number;
     radius?: number;
     angle?: number;
+    width?: number;
     surfacePolicy: 'project' | 'follow' | 'plane';
   };
   timing: AbilityTiming;

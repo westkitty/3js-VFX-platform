@@ -263,6 +263,7 @@ test.describe('AetherVFX browser and runtime release gate', () => {
         indicatorMgr: api.indicatorMgr,
         sequenceRuntime: api.sequenceRuntime,
         sequenceEmitter: api.sequenceEmitter,
+        environment: api.environment,
       });
       return harness.runScenario(scenario, { isSmoke: true });
     });

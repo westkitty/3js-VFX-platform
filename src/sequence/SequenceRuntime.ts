@@ -132,13 +132,15 @@ export class SequenceRuntime {
     return this.getState();
   }
 
+  private hasFailed(): boolean { return this.status === 'failed'; }
+
   public advance(dt: number): boolean {
     if (this.status !== 'running' || !this.tree) return false;
     const safeDt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     this.frameStartElapsed = this.elapsed;
     this.frameDt = safeDt;
     const leftover = this.advanceNode(this.tree, safeDt);
-    if (this.status === 'failed') return false;
+    if (this.hasFailed()) return false;
     this.elapsed += safeDt - (this.tree.complete ? leftover : 0);
     if (this.tree.complete) {
       this.status = 'complete';
@@ -154,7 +156,7 @@ export class SequenceRuntime {
       const enteredAt = this.frameStartElapsed + (this.frameDt - dt);
       this.pushTrace({ kind: 'enter', elapsed: enteredAt, nodeId: runtime.node.id, nodeType: runtime.node.type });
       this.onEnter(runtime, enteredAt);
-      if (this.status === 'failed') return dt;
+      if (this.hasFailed()) return dt;
     }
     if (!isContainerNode(runtime.node)) return this.advanceLeaf(runtime, dt);
     if (runtime.node.type === 'sequence') return this.advanceSequence(runtime, dt);
@@ -202,14 +204,14 @@ export class SequenceRuntime {
     for (const child of runtime.children) {
       if (child.complete) { leftovers.push(dt); continue; }
       const leftover = this.advanceNode(child, dt);
-      if (this.status === 'failed') return dt;
+      if (this.hasFailed()) return dt;
       leftovers.push(child.complete ? leftover : 0);
     }
     if (runtime.children.length === 0) {
       this.completeNode(runtime, this.frameStartElapsed);
       return dt;
     }
-    const join = runtime.node.join ?? 'all';
+    const join = runtime.node.type === 'parallel' ? runtime.node.join ?? 'all' : 'all';
     const completedLeftovers = leftovers.filter((_, index) => runtime.children[index].complete);
     if (join === 'any') {
       if (completedLeftovers.length === 0) { runtime.elapsed += dt; return 0; }

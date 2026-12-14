@@ -28,6 +28,7 @@ export default defineConfig(() => {
   const build = readBuildIdentity();
   return {
     plugins: [react(), tailwindcss()],
+    base: './',
     define: {
       __AETHERVFX_BUILD_COMMIT__: JSON.stringify(build.commit),
       __AETHERVFX_BUILD_VERSION__: JSON.stringify(build.version),

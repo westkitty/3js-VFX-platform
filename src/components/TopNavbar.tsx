@@ -36,6 +36,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ currentMode, onSelectMode,
       <div className="xl:hidden flex items-center"><select value={currentMode} onChange={(event) => onSelectMode(event.target.value as WorkbenchMode)} className="bg-slate-900 text-xs border border-slate-700 rounded-md px-2 py-1 text-cyan-300 font-medium">{modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}</select></div>
       <div className="flex items-center gap-3">
         {activeSpellCount > 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-[11px] font-mono text-cyan-400"><span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" /><span>{activeSpellCount} Active</span></div>}
+        {import.meta.env.PROD && <a href="./arena/" aria-label="Play the observatory arena" className="rounded px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-slate-800">Arena</a>}
         <button onClick={onOpenSpellbook} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20"><BookOpen className="w-3.5 h-3.5" /><span>Presets</span></button>
       </div>
     </header>

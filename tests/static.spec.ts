@@ -24,7 +24,7 @@ test('dist boots as static files with all seven modes and no test API', async ({
   });
   page.on('requestfailed', (request) => failedRequests.push(`${request.method()} ${request.url()}`));
 
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/?testMode=1&perfTest=1', { waitUntil: 'networkidle' });
   await expect(page.locator('canvas').first()).toBeVisible();
 
   const exposed = await page.evaluate(() => ({
@@ -41,4 +41,21 @@ test('dist boots as static files with all seven modes and no test API', async ({
 
   expect(failedRequests).toEqual([]);
   expect(consoleErrors).toEqual([]);
+});
+
+
+test('the production workbench opens the separately built first-person arena', async ({ page }) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  page.on('response', response => {
+    if (response.status() >= 400) failures.push(response.url());
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Play the observatory arena' }).click();
+  await expect(page).toHaveURL(/\/arena\/$/);
+  await expect(page.getByRole('heading', { name: 'THE SPELL THAT DIVIDES' })).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Cast spell, Space' }).click();
+  await expect(page.locator('#branchCount')).not.toHaveText('0 / 8');
+  expect(failures).toEqual([]);
 });

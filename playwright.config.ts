@@ -12,8 +12,12 @@ export default defineConfig({
     },
   },
   use: {
-    baseURL: 'http://localhost:3001',
+    baseURL: 'http://127.0.0.1:3001',
     trace: 'on-first-retry',
+    launchOptions: process.env.AETHERVFX_CHROMIUM_EXECUTABLE ? {
+      executablePath: process.env.AETHERVFX_CHROMIUM_EXECUTABLE,
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    } : {},
     viewport: { width: 1920, height: 1080 },
     deviceScaleFactor: 1,
   },
@@ -24,8 +28,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --port 3001',
-    port: 3001,
+    command: 'npm run dev -- --port 3001 --host 127.0.0.1',
+    url: 'http://127.0.0.1:3001/',
     reuseExistingServer: true,
     timeout: 15000,
   },

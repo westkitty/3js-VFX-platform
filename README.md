@@ -153,3 +153,10 @@ with Apache-2.0 SPDX headers are additionally marked Apache-2.0. See:
 
 Those files preserve the upstream notice instead of incorrectly relabeling the
 upstream project as Apache-only.
+
+## Hosted builds
+
+- [AetherVFX workbench](https://westkitty.github.io/3js-VFX-platform/)
+- [The Spell That Divides: observatory arena](https://westkitty.github.io/3js-VFX-platform/arena/)
+
+Both are built by `npm run build`. GitHub Pages publishes only the validated static `dist` contents. The exported build revision is available at `build-info.json`. Browser debug hooks are available in development only. The headed reference performance baseline remains a separate gate.

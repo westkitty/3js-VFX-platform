@@ -226,7 +226,9 @@ async function main() {
 
   const browser = await chromium.launch({
     headless,
-    args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle'],
+    executablePath: process.env.AETHERVFX_CHROMIUM_EXECUTABLE,
+    args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle',
+      ...(process.env.AETHERVFX_CHROMIUM_EXECUTABLE ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
   });
 
   try {
